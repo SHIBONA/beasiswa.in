@@ -2,28 +2,14 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 
-/* Dark mode follows the operating system, like the original page. */
-@custom-variant dark (@media (prefers-color-scheme: dark));
+@custom-variant dark (&:where(.dark, .dark *));
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-figtree), system-ui, sans-serif;
-  --font-mono: var(--font-jetbrains-mono), ui-monospace, monospace;
-  --font-heading: var(--font-unbounded), var(--font-figtree), sans-serif;
-  --color-sidebar-ring: var(--sidebar-ring);
-  --color-sidebar-border: var(--sidebar-border);
-  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
-  --color-sidebar-accent: var(--sidebar-accent);
-  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
-  --color-sidebar-primary: var(--sidebar-primary);
-  --color-sidebar-foreground: var(--sidebar-foreground);
-  --color-sidebar: var(--sidebar);
-  --color-chart-5: var(--chart-5);
-  --color-chart-4: var(--chart-4);
-  --color-chart-3: var(--chart-3);
-  --color-chart-2: var(--chart-2);
-  --color-chart-1: var(--chart-1);
+  --font-sans: "Source Sans 3 Variable", "Segoe UI", system-ui, sans-serif;
+  --font-mono: ui-monospace, monospace;
+  --font-heading: "Spectral", Georgia, serif;
   --color-ring: var(--ring);
   --color-input: var(--input);
   --color-border: var(--border);
@@ -51,84 +37,81 @@
   --radius-4xl: calc(var(--radius) * 2.6);
 }
 
-/* Minimal monochrome: white in light mode, pure black (AMOLED) in dark mode.
-   Hue appears only for status (warning, success, error), always next to a text label.
-   Contrast checked with the antislop checker: text >= 4.5:1, control borders (--input) >= 3:1. */
 :root {
-  --background: #ffffff;
-  --foreground: #0a0a0a;
-  --card: #ffffff;
-  --card-foreground: #0a0a0a;
-  --popover: #ffffff;
-  --popover-foreground: #0a0a0a;
-  --primary: #0a0a0a;
-  --primary-foreground: #ffffff;
-  --secondary: #f5f5f5;
-  --secondary-foreground: #0a0a0a;
-  --muted: #f5f5f5;
-  --muted-foreground: #5c5c5c;
-  --accent: #f5f5f5;
-  --accent-foreground: #0a0a0a;
-  --destructive: #c62828;
-  --border: #e5e5e5;
-  --input: #8a8a8a;
-  --ring: #0a0a0a;
-  --warning: #8a4b00;
-  --success: #166534;
-  --chart-1: #0a0a0a;
-  --chart-2: #5c5c5c;
-  --chart-3: #8a8a8a;
-  --chart-4: #c4c4c4;
-  --chart-5: #e5e5e5;
-  --radius: 0.5rem;
-  --sidebar: #ffffff;
-  --sidebar-foreground: #0a0a0a;
-  --sidebar-primary: #0a0a0a;
-  --sidebar-primary-foreground: #ffffff;
-  --sidebar-accent: #f5f5f5;
-  --sidebar-accent-foreground: #0a0a0a;
-  --sidebar-border: #e5e5e5;
-  --sidebar-ring: #0a0a0a;
-  color-scheme: light;
+  color-scheme: dark;
+  --background: #151715;
+  --foreground: #f4f1e9;
+  --card: #20231f;
+  --card-foreground: var(--foreground);
+  --popover: #272a24;
+  --popover-foreground: var(--foreground);
+  --primary: #efc47a;
+  --primary-hover: #f7d69e;
+  --primary-foreground: #282015;
+  --secondary: #30352d;
+  --secondary-foreground: var(--foreground);
+  --muted: #292d27;
+  --muted-foreground: #b6baaf;
+  --accent: var(--muted);
+  --accent-foreground: var(--foreground);
+  --destructive: #ffa49a;
+  --border: #41453e;
+  --input: #7d8475;
+  --score-track: #697060;
+  --score-fill: var(--primary);
+  --ring: var(--primary);
+  --warning: #f1c988;
+  --success: #a8d3ab;
+  --radius: 0.45rem;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #000000;
-    --foreground: #f5f5f5;
-    --card: #000000;
-    --card-foreground: #f5f5f5;
-    --popover: #0a0a0a;
-    --popover-foreground: #f5f5f5;
-    --primary: #f5f5f5;
-    --primary-foreground: #000000;
-    --secondary: #141414;
-    --secondary-foreground: #f5f5f5;
-    --muted: #141414;
-    --muted-foreground: #a3a3a3;
-    --accent: #141414;
-    --accent-foreground: #f5f5f5;
-    --destructive: #ff6b6b;
-    --border: #262626;
-    --input: #6b6b6b;
-    --ring: #f5f5f5;
-    --warning: #fbbf24;
-    --success: #4ade80;
-    --chart-1: #f5f5f5;
-    --chart-2: #a3a3a3;
-    --chart-3: #6b6b6b;
-    --chart-4: #3a3a3a;
-    --chart-5: #262626;
-    --sidebar: #000000;
-    --sidebar-foreground: #f5f5f5;
-    --sidebar-primary: #f5f5f5;
-    --sidebar-primary-foreground: #000000;
-    --sidebar-accent: #141414;
-    --sidebar-accent-foreground: #f5f5f5;
-    --sidebar-border: #262626;
-    --sidebar-ring: #f5f5f5;
-    color-scheme: dark;
-  }
+:root[data-theme="light"] {
+  color-scheme: light;
+  --background: #faf8f3;
+  --foreground: #272a24;
+  --card: #ffffff;
+  --popover: #ffffff;
+  --primary: #583904;
+  --primary-hover: #704c12;
+  --primary-foreground: #ffffff;
+  --secondary: #eae6dc;
+  --muted: #f1eee6;
+  --muted-foreground: #595d53;
+  --border: #d4d1c7;
+  --input: #797d70;
+  --score-track: #979380;
+  --destructive: #a92521;
+  --warning: #805000;
+  --success: #28623d;
+}
+
+/* IEEE UPI SB 2026–2027, A. Colour: blues lead, neutrals carry text, red marks destructive actions. */
+:root[data-theme="blue"] {
+  --background: #0a5182;
+  --foreground: #ffffff;
+  --card: #082c44;
+  --popover: #093652;
+  --primary: #0dd2d9;
+  --primary-hover: #58e6eb;
+  --primary-foreground: #303030;
+  --secondary: #0a70a3;
+  --muted: #0b456a;
+  --muted-foreground: #d6e9f3;
+  --border: #4c819e;
+  --input: #a7cddd;
+  --score-track: #337a9e;
+  --score-fill: #58e6eb;
+  --destructive: #ffc4bd;
+  --warning: #ffe2a6;
+  --success: #a7f0d0;
+}
+
+:root[data-theme="blue"] button[data-variant="destructive"] {
+  background-color: #b10000;
+  color: #ffffff;
+}
+:root[data-theme="blue"] button[data-variant="destructive"]:hover {
+  background-color: #920000;
 }
 
 @layer base {
@@ -149,11 +132,13 @@
   html {
     @apply font-sans;
   }
-  /* Unbounded is wide, so headings keep one medium weight and tight tracking. */
-  h1, h2, h3, h4 {
+  h1 {
     font-family: var(--font-heading);
-    font-weight: 500;
-    letter-spacing: -0.02em;
+    letter-spacing: -0.04em;
+  }
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 3px;
   }
   /* Thumbs need bigger targets than a cursor: 44px on touch screens (antislop layoutmobile). */
   @media (pointer: coarse) {
@@ -174,6 +159,18 @@
 @keyframes fade {
   from { opacity: 0; }
   to { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes fill-score {
+    from { stroke-dashoffset: 100; }
+  }
+  .score-arc[data-visible="false"] {
+    stroke-dashoffset: 100;
+  }
+  .score-arc[data-visible="true"] {
+    animation: fill-score 750ms ease-out;
+  }
 }
 @keyframes slide {
   from { translate: var(--slide-offset); }

@@ -40,8 +40,9 @@ export default function HistoryPage() {
             : (
               <Reveal>
                 {searches.length ? <HistoryTable searches={searches} onDelete={remove} /> : (
-                  <div className="space-y-4">
-                    <p>Belum ada pencarian. Pencarian yang kamu jalankan akan tercatat di sini.</p>
+                  <div className="space-y-4 rounded-xl border bg-card p-6">
+                    <h2 className="font-heading text-2xl">Belum ada pencarian</h2>
+                    <p className="text-muted-foreground">Setelah mencari beasiswa, kamu bisa membuka hasilnya lagi di sini.</p>
                     <Link className={buttonVariants()} href="/cari" transitionTypes={NAV.lateral}>Mulai mencari</Link>
                   </div>
                 )}

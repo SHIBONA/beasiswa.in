@@ -31,8 +31,9 @@ export default function SavedPage() {
             : (
               <Reveal>
                 {saved.length ? <SavedList saved={saved} onChange={load} /> : (
-                  <div className="space-y-4">
-                    <p>Belum ada beasiswa tersimpan. Tekan Simpan di kartu hasil pencarian untuk menandainya.</p>
+                  <div className="space-y-4 rounded-xl border bg-card p-6">
+                    <h2 className="font-heading text-2xl">Belum ada beasiswa tersimpan</h2>
+                    <p className="text-muted-foreground">Pilih Simpan pada program yang menarik di hasil pencarian. Kamu bisa membandingkannya di sini nanti.</p>
                     <Link className={buttonVariants()} href="/cari" transitionTypes={NAV.lateral}>Cari beasiswa</Link>
                   </div>
                 )}

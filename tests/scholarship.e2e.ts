@@ -26,6 +26,15 @@ async function seedProfile(baseUrl: string) {
 }
 
 describe('Cari Beasiswa', () => {
+  test('guides a first-time visitor to the profile in demo mode', async ({ app, screen, browser }) => {
+    await browser.route('**/api/profile', (route) => route.fulfill({ json: { profile: null } }));
+    await app.open('/cari');
+    await expect(screen.getByText('Mode demo.', { exact: true })).toBeVisible();
+    await expect(screen.getByRole('heading', { name: 'Yang perlu disiapkan' })).toBeVisible();
+    await screen.getByRole('link', { name: 'Isi profil beasiswa' }).tap();
+    await expect(screen.getByRole('group', { name: 'Data studi (wajib)' })).toBeVisible();
+  });
+
   test('shows scored recommendations and agent steps', async ({ app, screen, browser }) => {
     await seedProfile(app.baseUrl);
     await app.open('/cari');

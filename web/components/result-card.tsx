@@ -2,6 +2,7 @@
 
 import { BookmarkCheckIcon, BookmarkIcon, CheckIcon, ChevronDownIcon, CircleAlertIcon, TriangleAlertIcon } from "lucide-react";
 import Link from "next/link";
+import { useEffect, useRef, useState } from "react";
 import type { ApiResult } from "@beasiswa/shared";
 import { Quote, SourceLink } from "@/components/source-link";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -22,7 +23,7 @@ export const programKey = (r: ApiResult) => r.program_id ?? r.id;
 type Props = { result: ApiResult; saved: boolean; busy?: boolean; fromBookmarks?: boolean; onToggleSave: (r: ApiResult) => void };
 
 export function ResultCard({ result: r, saved, busy = false, fromBookmarks = false, onToggleSave }: Props) {
-  const score = Number(r.score) || 0;
+  const score = Math.max(0, Math.min(100, Number(r.score) || 0));
   const limits = r.limits ?? [];
   const evidence = r.program?.evidence;
   const checked = r.program?.source_checked_at;
@@ -35,21 +36,18 @@ export function ResultCard({ result: r, saved, busy = false, fromBookmarks = fal
   const facts = [r.provider, r.country, r.level, r.funding && `Dana ${r.funding.toLowerCase()}`].filter(Boolean);
 
   return (
-    <Card role="article" aria-label={r.name} data-limited={limits.length > 0}>
-      <CardContent className="space-y-5">
+    <Card role="article" aria-label={r.name} data-limited={limits.length > 0} className="[--card-spacing:1.25rem] sm:[--card-spacing:1.75rem]">
+      <CardContent className="space-y-4">
         <div className="flex items-start justify-between gap-4">
           <div className="min-w-0 space-y-1.5">
-            <h3 className="text-lg font-semibold leading-snug">{r.name}</h3>
+            <h3 className="font-heading text-2xl leading-snug wrap-anywhere">{r.name}</h3>
             <p className="text-sm text-muted-foreground">{facts.join(" · ")}</p>
             <p className="text-sm">
               Tutup pendaftaran: <span className="font-medium">{fmtDate(r.deadline)}</span>
               {checkedDate && <span className="text-muted-foreground"> · sumber diperiksa {checkedDate}</span>}
             </p>
           </div>
-          <p className="shrink-0 text-right" aria-label={`Skor kecocokan ${score} dari 100`}>
-            <span aria-hidden="true" className="block font-mono text-3xl font-medium tabular-nums leading-none">{score}</span>
-            <span aria-hidden="true" className="text-xs text-muted-foreground">dari 100</span>
-          </p>
+          <ScoreRing score={score} />
         </div>
 
         {limits.length > 0 && (
@@ -62,22 +60,21 @@ export function ResultCard({ result: r, saved, busy = false, fromBookmarks = fal
 
         <p className="text-sm"><span className="text-muted-foreground">Syarat ringkas: </span>{r.requirements}</p>
 
-        <InsightList r={r} />
-
         <div className="divide-y border-y">
+          <Section title="Alasan kecocokan dan syarat yang kurang"><InsightList r={r} /></Section>
           {quotes.length > 0 && (
             <Section title="Bukti dari halaman sumber">
               <div className="space-y-3">{quotes.map(([label, quote]) => <Quote key={label} quote={quote} cite={label} />)}</div>
             </Section>
           )}
-          <Breakdown r={r} />
+          <Breakdown r={r} score={score} />
           <Achievements r={r} />
           <Awardees r={r} />
         </div>
 
         <div className="flex flex-wrap gap-2">
           {r.program && (
-            <Link className={buttonVariants()} href={`/sesuaikan/${encodeURIComponent(r.id)}${fromBookmarks ? "?dari=tersimpan" : ""}`} transitionTypes={NAV.forward}>Sesuaikan CV</Link>
+            <Link className={buttonVariants({ variant: "outline" })} href={`/sesuaikan/${encodeURIComponent(r.id)}${fromBookmarks ? "?dari=tersimpan" : ""}`} transitionTypes={NAV.forward}>Sesuaikan CV</Link>
           )}
           <SourceLink href={r.url} className={cn(buttonVariants({ variant: "outline" }), "no-underline hover:text-foreground")}>
             {r.program?.official === false ? "Buka sumber" : "Buka situs resmi"}
@@ -89,6 +86,46 @@ export function ResultCard({ result: r, saved, busy = false, fromBookmarks = fal
         </div>
       </CardContent>
     </Card>
+  );
+}
+
+function ScoreRing({ score }: { score: number }) {
+  const meter = useRef<HTMLDivElement>(null);
+  const [seen, setSeen] = useState(false);
+
+  useEffect(() => {
+    if (!meter.current) return;
+    if (typeof IntersectionObserver === "undefined") {
+      setSeen(true);
+      return;
+    }
+    const observer = new IntersectionObserver(([entry]) => {
+      if (entry.isIntersecting) {
+        setSeen(true);
+        observer.disconnect();
+      }
+    }, { threshold: 0.5 });
+    observer.observe(meter.current);
+    return () => observer.disconnect();
+  }, []);
+
+  return (
+    <div ref={meter} role="meter" aria-label="Skor kecocokan" aria-valuenow={score}
+      aria-valuemin={0} aria-valuemax={100} aria-valuetext={`${score} dari 100`}
+      className="flex shrink-0 flex-col items-center gap-1">
+      <div aria-hidden="true" className="relative grid size-16 place-items-center sm:size-20">
+        <svg viewBox="0 0 64 64" className="absolute inset-0 size-full -rotate-90" fill="none" strokeWidth="4">
+          <circle cx="32" cy="32" r="28" stroke="var(--score-track)" />
+          <circle cx="32" cy="32" r="28" pathLength="100" strokeDasharray="100 100" strokeDashoffset={100 - score}
+            className="score-arc" stroke="var(--score-fill)" data-visible={seen} />
+        </svg>
+        <span className="flex flex-col items-center tabular-nums">
+          <span className="font-heading text-2xl leading-none sm:text-3xl">{score}</span>
+          <span className="text-[0.65rem] leading-none text-muted-foreground">/100</span>
+        </span>
+      </div>
+      <span aria-hidden="true" className="text-xs text-muted-foreground">Kecocokan</span>
+    </div>
   );
 }
 
@@ -130,10 +167,10 @@ function InsightList({ r }: { r: ApiResult }) {
 }
 
 // Points per component; they add up to the score.
-function Breakdown({ r }: { r: ApiResult }) {
+function Breakdown({ r, score }: { r: ApiResult; score: number }) {
   if (!r.breakdown?.length) return null;
   return (
-    <Section title={`Rincian skor (${Number(r.score) || 0} dari 100)`}>
+    <Section title={`Rincian skor (${score} dari 100)`}>
       <ul className="space-y-1">
         {r.breakdown.map((b, i) => {
           const penalty = b.points < 0;
