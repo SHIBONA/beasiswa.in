@@ -119,7 +119,7 @@ export function CoachView({ resultId, fromBookmarks }: { resultId: string; fromB
         <div className="space-y-12">
           <div className="space-y-4">
             {backLink}
-            <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Sesuaikan CV untuk {c.program.name}</h1>
+            <h1 className="max-w-3xl text-4xl text-balance sm:text-5xl">Sesuaikan CV untuk {c.program.name}</h1>
             <p className="text-muted-foreground">
               Skor sekarang <span className="font-medium text-foreground">{c.before}</span>. Jika semua saran kalimat dipakai, skor bisa menjadi{" "}
               <span className="font-medium text-foreground">{c.best}</span>{c.best > c.before ? ` (naik ${c.best - c.before} poin)` : " (tidak berubah)"}.

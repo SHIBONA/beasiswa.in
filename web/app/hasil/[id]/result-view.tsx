@@ -59,10 +59,11 @@ export function ResultView({ id }: { id: string }) {
         <div className="space-y-10">
           <div className="space-y-2">
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Hasil Pencarian</h1>
+              <h1 className="text-4xl sm:text-5xl">Hasil Pencarian</h1>
               <SearchStatus status={search.status} />
             </div>
             <p className="text-muted-foreground">{target}</p>
+            {search.mode === "demo" && <p className="text-sm text-muted-foreground">Data demo. Syarat dan jadwal di hasil ini memakai data contoh.</p>}
             {search.notes && <p className="text-sm">Catatan: {search.notes}</p>}
           </div>
 
@@ -78,6 +79,7 @@ export function ResultView({ id }: { id: string }) {
               </Alert>
             )}
           </section>
+          {error && <LoadError title="Status pencarian gagal diperbarui" message={error} />}
 
           {search.status === "succeeded" && (
             <Reveal>

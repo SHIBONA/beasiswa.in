@@ -2,6 +2,22 @@ import { describe, test } from '@e2e-dev/web';
 import { expect } from 'e2e';
 
 describe('Profil Beasiswa', () => {
+  test('switches themes without losing a draft and remembers the choice on the next page', async ({ app, screen, browser }) => {
+    await app.open('/profil');
+    const picker = screen.getByRole('combobox', { name: 'Tema' });
+    const major = screen.getByLabel('Program studi');
+    await expect(picker).toHaveValue('dark');
+    await major.fill('Draf program studi');
+    for (const theme of ['light', 'blue']) {
+      await picker.selectOption({ value: theme });
+      await expect(browser.locator('html')).toHaveAttribute('data-theme', theme);
+      await expect(major).toHaveValue('Draf program studi');
+    }
+    await app.open('/cari');
+    await expect(picker).toHaveValue('blue');
+    await expect(browser.locator('meta[name="theme-color"]')).toHaveAttribute('content', '#0a5182');
+  });
+
   test('autofills profile fields from a local PDF', async ({ app, screen, browser }) => {
     await app.open('/profil');
     await screen.getByRole('button', 'Upload CV (PDF)').waitFor();

@@ -4,16 +4,18 @@ import { MenuIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { startTransition, useOptimistic, useState, ViewTransition } from "react";
+import { toast } from "sonner";
+import { saveTheme } from "@/app/theme-action";
 import { Button } from "@/components/ui/button";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { NAV, SECTIONS } from "@/lib/nav";
+import { isTheme, themes, type Theme } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 
 const focusRing = "outline-none focus-visible:ring-3 focus-visible:ring-ring/50";
 
-// One row on every screen: the five destinations sit inline from `sm` up; on phones they move into a
-// labelled "Menu" sheet instead of wrapping onto a second row.
-export function SiteHeader() {
+export function SiteHeader({ theme }: { theme: Theme }) {
   const pathname = usePathname();
   const fromBookmarks = useSearchParams().get("dari") === "tersimpan";
   // Result and coach pages belong to the tab the member came from.
@@ -21,20 +23,33 @@ export function SiteHeader() {
   // The clicked tab reads as current at once; the marker moves when the route actually commits.
   const [optimistic, setOptimistic] = useOptimistic(section);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [selectedTheme, setSelectedTheme] = useOptimistic(theme);
+
+  function changeTheme(value: string) {
+    if (!isTheme(value)) return;
+    startTransition(async () => {
+      setSelectedTheme(value);
+      try {
+        await saveTheme(value);
+      } catch {
+        toast.error("Tema gagal disimpan. Coba lagi.");
+      }
+    });
+  }
 
   return (
-    <header className="border-b">
-      <div className="mx-auto flex max-w-3xl items-center justify-between gap-6 px-4 sm:px-6">
+    <header className="border-b bg-background">
+      <div className="mx-auto flex max-w-5xl items-center gap-2 px-4 sm:gap-4 sm:px-8">
         <Link
           href="/cari"
           transitionTypes={NAV.lateral}
-          className={cn("inline-flex min-h-14 items-center rounded-md font-heading text-base font-medium tracking-tight", focusRing)}
+          className={cn("mr-auto inline-flex min-h-16 items-center rounded-sm font-heading text-2xl tracking-[-0.055em] sm:text-[1.7rem]", focusRing)}
           translate="no"
         >
-          beasiswa.in
+          beasiswa<span className="italic text-primary">.in</span>
         </Link>
 
-        <nav aria-label="Menu utama" className="hidden sm:flex sm:gap-1">
+        <nav aria-label="Menu utama" className="hidden md:flex md:gap-1">
           {SECTIONS.map(({ href, label }) => (
             <Link
               key={href}
@@ -44,7 +59,7 @@ export function SiteHeader() {
               data-slot="nav-link"
               aria-current={optimistic === href ? "page" : undefined}
               className={cn(
-                "relative flex items-center px-3 py-4 text-sm text-muted-foreground hover:text-foreground",
+                "relative flex min-h-16 items-center px-3 py-4 text-sm text-muted-foreground hover:text-foreground",
                 focusRing,
                 optimistic === href && "font-medium text-foreground",
               )}
@@ -52,15 +67,22 @@ export function SiteHeader() {
               {label}
               {section === href && (
                 <ViewTransition name="tab-marker" share="tab-marker">
-                  <span aria-hidden="true" className="absolute inset-x-3 -bottom-px h-0.5 bg-foreground" />
+                  <span aria-hidden="true" className="absolute inset-x-3 -bottom-px h-0.5 bg-primary" />
                 </ViewTransition>
               )}
             </Link>
           ))}
         </nav>
 
+        <div className="flex items-center gap-2">
+          <label htmlFor="site-theme" className="sr-only text-sm text-muted-foreground lg:not-sr-only">Tema</label>
+          <NativeSelect id="site-theme" size="sm" value={selectedTheme} onChange={(e) => changeTheme(e.target.value)}>
+            {Object.entries(themes).map(([value, { label }]) => <NativeSelectOption key={value} value={value}>{label}</NativeSelectOption>)}
+          </NativeSelect>
+        </div>
+
         <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
-          <SheetTrigger render={<Button variant="ghost" className="sm:hidden" />}>
+          <SheetTrigger render={<Button variant="ghost" className="px-2 md:hidden" />}>
             <MenuIcon aria-hidden="true" />
             Menu
           </SheetTrigger>

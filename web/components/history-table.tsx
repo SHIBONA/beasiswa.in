@@ -25,7 +25,7 @@ export function SearchStatus({ status }: { status: string }) {
 export function HistoryTable({ searches, onDelete }: { searches: HistoryRow[]; onDelete?: (id: string) => void }) {
   return (
     <Table>
-      <TableHeader>
+      <TableHeader className="max-md:sr-only">
         <TableRow>
           <TableHead>Waktu</TableHead>
           <TableHead>Catatan</TableHead>
@@ -37,19 +37,19 @@ export function HistoryTable({ searches, onDelete }: { searches: HistoryRow[]; o
       <TableBody>
         {searches.map((s) => (
           <ListItem key={s.id}>
-            <TableRow>
-              <TableCell className="text-muted-foreground">{fmtTime(s.created_at)}</TableCell>
-              <TableCell className="min-w-40 whitespace-normal">{s.notes || "Tanpa catatan"}</TableCell>
-              <TableCell><SearchStatus status={s.status} /></TableCell>
-              <TableCell className="min-w-48 whitespace-normal">
+            <TableRow className="max-md:grid max-md:grid-cols-[1fr_auto] max-md:items-center max-md:py-3">
+              <TableCell className="text-muted-foreground max-md:whitespace-normal">{fmtTime(s.created_at)}</TableCell>
+              <TableCell className="whitespace-normal wrap-anywhere max-md:col-span-2 md:min-w-24">{s.notes || "Tanpa catatan"}</TableCell>
+              <TableCell className="max-md:col-start-2 max-md:row-start-1"><SearchStatus status={s.status} /></TableCell>
+              <TableCell className="whitespace-normal max-md:col-span-2 md:min-w-36">
                 {s.status === "succeeded" ? (
                   s.count ? <>{s.count} beasiswa<span className="block text-muted-foreground">Teratas: {s.top}</span></> : "Tidak ada beasiswa berbukti"
                 ) : s.status === "failed" ? s.error : "Masih berjalan"}
               </TableCell>
-              <TableCell>
-                <div className="flex items-center justify-end gap-2">
+              <TableCell className="max-md:col-span-2">
+                <div className="flex items-center gap-2 md:justify-end">
                   <Link className="inline-flex items-center rounded-md px-2 py-1 underline pointer-coarse:min-h-11 underline-offset-4 outline-none focus-visible:ring-3 focus-visible:ring-ring/50" href={`/hasil/${encodeURIComponent(s.id)}`} transitionTypes={NAV.forward}>
-                    Lihat
+                    Lihat pencarian
                   </Link>
                   {onDelete && s.status !== "running" && s.status !== "queued" && <DeleteSearch notes={s.notes} onConfirm={() => onDelete(s.id)} />}
                 </div>

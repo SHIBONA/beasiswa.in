@@ -106,76 +106,86 @@ export default function ProfilePage() {
   return (
     <PageTransition>
       <Reveal>
-        <div className="space-y-12">
+        <div>
           <PageHeading title="Profil Beasiswa">
-            Profil disimpan di komputer ini. Pencarian web hanya memakai jenjang tujuan, negara, dan bidang umum. IPK dan prestasi dipakai untuk menghitung skor di sini saja.
+            Isi data studi untuk mencocokkan syarat beasiswa. Setelah profil tersimpan, kamu bisa langsung mencari.
           </PageHeading>
 
-          <section aria-labelledby="cv-title" className="space-y-4 border-b pb-10">
-            <div className="flex flex-wrap items-start justify-between gap-4">
-              <div className="max-w-md space-y-1">
-                <h2 id="cv-title" className="font-semibold">Isi otomatis dari CV</h2>
-                <p className="text-sm text-muted-foreground">PDF berisi teks, maksimal 5 MB dan 15 halaman. File dibaca di browser ini dan tidak dikirim ke penyedia AI.</p>
+          <div className="grid items-start gap-8 lg:grid-cols-[minmax(14rem,1fr)_2fr] lg:gap-12">
+            <section aria-labelledby="cv-title" className="rounded-xl border bg-card p-5 sm:p-6">
+              <div className="flex flex-wrap items-start justify-between gap-4">
+                <div className="max-w-md space-y-2">
+                  <h2 id="cv-title" className="font-heading text-2xl">Punya CV?</h2>
+                  <p className="text-sm leading-relaxed text-muted-foreground">Isi sebagian kolom dari PDF berisi teks, maksimal 5 MB dan 15 halaman.</p>
+                </div>
+                <Button type="button" variant="outline" disabled={reading} onClick={() => fileInput.current?.click()}>
+                  {reading ? <Spinner aria-hidden="true" /> : <UploadIcon aria-hidden="true" />}
+                  Upload CV (PDF)
+                </Button>
+                <a href="#f1" className="inline-flex min-h-11 items-center text-sm underline underline-offset-4 lg:hidden">Isi manual</a>
+                <input
+                  ref={fileInput} id="cvfile" type="file" accept="application/pdf,.pdf" hidden
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    e.target.value = "";
+                    if (file) uploadCv(file);
+                  }}
+                />
               </div>
-              <Button type="button" variant="outline" disabled={reading} onClick={() => fileInput.current?.click()}>
-                {reading ? <Spinner aria-hidden="true" /> : <UploadIcon aria-hidden="true" />}
-                Upload CV (PDF)
-              </Button>
-              <input
-                ref={fileInput} id="cvfile" type="file" accept="application/pdf,.pdf" hidden
-                onChange={(e) => {
-                  const file = e.target.files?.[0];
-                  e.target.value = "";
-                  if (file) uploadCv(file);
-                }}
-              />
-            </div>
-            <div id="cvstatus" aria-live="polite">
-              {cv?.kind === "steps" && (
-                <Trace>
-                  {cv.done.map((s) => (
-                    <TraceLine key={s}><TraceIcon><CheckIcon /></TraceIcon><TraceTitle>{s}</TraceTitle></TraceLine>
-                  ))}
-                  <TraceLine status="running"><TraceIcon><Spinner aria-hidden="true" /></TraceIcon><TraceTitle>{cv.now}</TraceTitle></TraceLine>
-                </Trace>
-              )}
-              {cv?.kind === "ok" && <p className="flex gap-2 text-sm"><CheckIcon aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-success" />{cv.text}</p>}
-              {cv?.kind === "error" && <p className="flex gap-2 text-sm text-destructive"><CircleAlertIcon aria-hidden="true" className="mt-0.5 size-4 shrink-0" />{cv.text}</p>}
-            </div>
-          </section>
+              <div id="cvstatus" aria-live="polite" className="not-empty:mt-4">
+                {cv?.kind === "steps" && (
+                  <Trace>
+                    {cv.done.map((s) => (
+                      <TraceLine key={s}><TraceIcon><CheckIcon /></TraceIcon><TraceTitle>{s}</TraceTitle></TraceLine>
+                    ))}
+                    <TraceLine status="running"><TraceIcon><Spinner aria-hidden="true" /></TraceIcon><TraceTitle>{cv.now}</TraceTitle></TraceLine>
+                  </Trace>
+                )}
+                {cv?.kind === "ok" && <p className="flex gap-2 text-sm"><CheckIcon aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-success" />{cv.text}</p>}
+                {cv?.kind === "error" && <p className="flex gap-2 text-sm text-destructive"><CircleAlertIcon aria-hidden="true" className="mt-0.5 size-4 shrink-0" />{cv.text}</p>}
+              </div>
+              <details className="mt-4 border-t text-sm text-muted-foreground">
+                <summary className="cursor-pointer py-3 text-foreground">Bagaimana dataku dipakai?</summary>
+                <p className="leading-relaxed">CV dibaca di perangkatmu. IPK dan prestasi dipakai di sini untuk menghitung kecocokan. Pencarian web memakai jenjang, negara, bidang, dan preferensi pendanaan.</p>
+              </details>
+            </section>
 
-          <form onSubmit={save} className="space-y-8">
-            <fieldset className="grid gap-x-6 gap-y-5 sm:grid-cols-2">
-              <legend className="sr-only">Data akademik</legend>
-              <div className="space-y-2">
-                <FieldLabel htmlFor="f1" fromCv={filled.has("jenjang_saat_ini")}>Jenjang saat ini</FieldLabel>
-                <NativeSelect id="f1" name="jenjang_saat_ini" aria-describedby={cvNote("f1", filled.has("jenjang_saat_ini"))} className="w-full" value={form.jenjang_saat_ini} onChange={(e) => set("jenjang_saat_ini")(e.target.value)}>
-                  {["SMA", "D3", "S1", "S2"].map((v) => <NativeSelectOption key={v}>{v}</NativeSelectOption>)}
-                </NativeSelect>
-              </div>
-              <div className="space-y-2">
-                <FieldLabel htmlFor="f2">Jenjang tujuan</FieldLabel>
-                <NativeSelect id="f2" name="jenjang_tujuan" className="w-full" value={form.jenjang_tujuan} onChange={(e) => set("jenjang_tujuan")(e.target.value)}>
-                  {["Exchange", "S1", "S2", "S3"].map((v) => <NativeSelectOption key={v}>{v}</NativeSelectOption>)}
-                </NativeSelect>
-              </div>
-              <TextField id="f3" name="prodi" label="Program studi" fromCv={filled.has("prodi")} required maxLength={100} placeholder="Teknik Elektro…" value={form.prodi} onChange={set("prodi")} className="sm:col-span-2" />
-              <TextField id="f4" name="ipk" label="IPK" hint="skala 0 sampai 4" fromCv={filled.has("ipk")} type="number" inputMode="decimal" step="0.01" min="0" max="4" required value={form.ipk} onChange={set("ipk")} />
-              <TextField id="f5" name="semester" label="Semester" fromCv={filled.has("semester")} type="number" inputMode="numeric" min="1" max="14" required value={form.semester} onChange={set("semester")} />
-              <TextField id="f6" name="skor_bahasa" label="Skor bahasa" hint="IELTS atau setara, 0 jika belum" fromCv={filled.has("skor_bahasa")} type="number" inputMode="decimal" step="0.5" min="0" max="9" required value={form.skor_bahasa} onChange={set("skor_bahasa")} />
-              <TextField id="f7" name="negara_tujuan" label="Negara tujuan" hint="pisahkan dengan koma" maxLength={200} placeholder="Jepang, Australia…" value={form.negara_tujuan} onChange={set("negara_tujuan")} />
-              <TextField id="f8" name="bidang_minat" label="Bidang minat" fromCv={filled.has("bidang_minat")} maxLength={200} placeholder="Teknik, AI, energi…" value={form.bidang_minat} onChange={set("bidang_minat")} className="sm:col-span-2" />
-              <div className="space-y-2 sm:col-span-2">
-                <FieldLabel htmlFor="f9" hint="pisahkan dengan titik koma" fromCv={filled.has("prestasi")}>Prestasi</FieldLabel>
-                <Textarea id="f9" name="prestasi" autoComplete="off" aria-describedby={cvNote("f9", filled.has("prestasi"))} rows={4} maxLength={500} placeholder="Juara 2 lomba nasional; ketua himpunan…" value={form.prestasi} onChange={(e) => set("prestasi")(e.target.value)} />
-              </div>
-            </fieldset>
-            <Label className="font-normal">
-              <Checkbox checked={form.butuh_pendanaan} onCheckedChange={(checked) => setForm({ ...form, butuh_pendanaan: checked })} /> Saya butuh pendanaan penuh
-            </Label>
-            {error && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
-            <Button type="submit" size="lg" disabled={saving}>{saving && <Spinner aria-hidden="true" />}Simpan profil</Button>
-          </form>
+            <form onSubmit={save} className="min-w-0 space-y-8">
+              <fieldset className="grid min-w-0 gap-x-5 gap-y-5 sm:grid-cols-2">
+                <legend className="mb-4 font-heading text-2xl">Data studi <span className="font-sans text-sm text-muted-foreground">(wajib)</span></legend>
+                <div className="space-y-2">
+                  <FieldLabel htmlFor="f1" fromCv={filled.has("jenjang_saat_ini")}>Jenjang saat ini</FieldLabel>
+                  <NativeSelect id="f1" name="jenjang_saat_ini" aria-describedby={cvNote("f1", filled.has("jenjang_saat_ini"))} className="w-full" value={form.jenjang_saat_ini} onChange={(e) => set("jenjang_saat_ini")(e.target.value)}>
+                    {["SMA", "D3", "S1", "S2"].map((v) => <NativeSelectOption key={v}>{v}</NativeSelectOption>)}
+                  </NativeSelect>
+                </div>
+                <div className="space-y-2">
+                  <FieldLabel htmlFor="f2">Jenjang tujuan</FieldLabel>
+                  <NativeSelect id="f2" name="jenjang_tujuan" className="w-full" value={form.jenjang_tujuan} onChange={(e) => set("jenjang_tujuan")(e.target.value)}>
+                    {["Exchange", "S1", "S2", "S3"].map((v) => <NativeSelectOption key={v}>{v}</NativeSelectOption>)}
+                  </NativeSelect>
+                </div>
+                <TextField id="f3" name="prodi" label="Program studi" fromCv={filled.has("prodi")} required maxLength={100} placeholder="Contoh: Teknik Elektro" value={form.prodi} onChange={set("prodi")} className="sm:col-span-2" />
+                <TextField id="f4" name="ipk" label="IPK" hint="skala 0 sampai 4" fromCv={filled.has("ipk")} type="number" inputMode="decimal" step="0.01" min="0" max="4" required value={form.ipk} onChange={set("ipk")} />
+                <TextField id="f5" name="semester" label="Semester" fromCv={filled.has("semester")} type="number" inputMode="numeric" min="1" max="14" required value={form.semester} onChange={set("semester")} />
+                <TextField id="f6" name="skor_bahasa" label="Skor bahasa" hint="IELTS atau setara, isi 0 jika belum tes" fromCv={filled.has("skor_bahasa")} type="number" inputMode="decimal" step="0.5" min="0" max="9" required value={form.skor_bahasa} onChange={set("skor_bahasa")} className="sm:col-span-2" />
+              </fieldset>
+              <fieldset className="grid min-w-0 gap-5">
+                <legend className="mb-4 w-full border-t pt-6 font-heading text-2xl">Preferensi dan prestasi <span className="font-sans text-sm text-muted-foreground">(opsional)</span></legend>
+                <TextField id="f7" name="negara_tujuan" label="Negara tujuan" hint="pisahkan dengan koma" maxLength={200} placeholder="Jepang, Australia…" value={form.negara_tujuan} onChange={set("negara_tujuan")} />
+                <TextField id="f8" name="bidang_minat" label="Bidang minat" fromCv={filled.has("bidang_minat")} maxLength={200} placeholder="Contoh: Energi terbarukan" value={form.bidang_minat} onChange={set("bidang_minat")} />
+                <div className="space-y-2">
+                  <FieldLabel htmlFor="f9" hint="pisahkan dengan titik koma" fromCv={filled.has("prestasi")}>Prestasi</FieldLabel>
+                  <Textarea id="f9" name="prestasi" autoComplete="off" aria-describedby={cvNote("f9", filled.has("prestasi"))} rows={4} maxLength={500} placeholder="Juara 2 lomba nasional; ketua himpunan…" value={form.prestasi} onChange={(e) => set("prestasi")(e.target.value)} />
+                </div>
+                <Label className="min-h-11 font-normal">
+                  <Checkbox checked={form.butuh_pendanaan} onCheckedChange={(checked) => setForm({ ...form, butuh_pendanaan: checked })} /> Saya butuh pendanaan penuh
+                </Label>
+              </fieldset>
+              {error && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
+              <Button type="submit" size="lg" disabled={saving || reading}>{saving && <Spinner aria-hidden="true" />}Simpan profil</Button>
+            </form>
+          </div>
         </div>
       </Reveal>
     </PageTransition>
