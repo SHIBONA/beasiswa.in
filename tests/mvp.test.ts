@@ -7,7 +7,7 @@ import { MAX_RESULTS, classifyAchievement, discoveryCountries, matchCatalog, ran
 import { collectSeenUrls, discoveryPreferences, firecrawlQueries, parseFinalJson, runSearch, searchProfile, validateResults } from "../src/agent.ts";
 import { checkQuota, validateProfile } from "../src/server.ts";
 import { extractCvHeuristic, redact } from "../src/cv.ts";
-import { missingEvidence, pickPages, toEntries, withHeadingDegree } from "../src/agent.ts";
+import { pickPages, reviewPage, toEntries, withHeadingDegree } from "../src/agent.ts";
 import { isBlocked, isOfficial, publicWebUrl, verifyQuote } from "../src/firecrawl.ts";
 import { coachFor, previewFor } from "../src/coach.ts";
 import { FIELD_COURSES, OPPORTUNITIES, developmentPlan } from "@beasiswa/shared";
@@ -31,15 +31,43 @@ Program ini membiayai studi di jenjang _master_ untuk mahasiswa Indonesia.
 Studi berlangsung *di Jepang* selama dua tahun.
 Pendaftaran dibuka 1 November 2026.
 Batas pendaftaran 31 Januari 2027.`;
-  const [entry] = toEntries({ page_type: "program", scholarships: [{
+  const item = {
     name: "Beasiswa Contoh Jepang", levels: ["S2"], countries: ["jepang"], funding: "Penuh", application_status: "open",
     level_quote: "Program ini membiayai studi di jenjang _master_ untuk mahasiswa Indonesia.",
     location_quote: "Studi berlangsung *di Jepang* selama dua tahun.",
     opens_at: "2026-11-01", opens_at_quote: "Pendaftaran dibuka 1 November 2026.",
     deadline: "2027-01-31", deadline_quote: "Batas pendaftaran 31 Januari 2027.",
-  }] }, page, "https://www.example.ac.jp/beasiswa");
-  assert.equal(missingEvidence(entry, "program", "S2", ["jepang"]), "");
-  assert.equal(missingEvidence({ ...entry, evidence: { ...entry.evidence, deadline: "" } }, "program", "S2", ["jepang"]), "tanggal tutup tidak terkutip lengkap");
+  };
+  const review = (deadline_quote: string) => reviewPage({ page_type: "program", scholarships: [{ ...item, deadline_quote }] },
+    page, "https://www.example.ac.jp/beasiswa", "S2", ["jepang"]).entries[0];
+  assert.equal(review(item.deadline_quote).deadline, "2027-01-31");
+  assert.equal(review("Tanggal karangan").deadline, "");
+});
+
+test("an Indonesian scholarship with incomplete evidence stays visible without claiming the target degree or an open application", () => {
+  const name = "Beasiswa Prestasi Nusantara";
+  const { entries, rejected } = reviewPage({ page_type: "program", scholarships: [{
+    name, levels: ["S2"], countries: ["indonesia"], study_location: "Indonesia", application_status: "open",
+    deadline: "2027-01-31", level_quote: "Tidak terdapat dalam sumber",
+  }] }, `# ${name}\nPanduan untuk calon penerima.`, "https://contoh.ac.id/beasiswa", "S2", ["indonesia"]);
+  assert.deepEqual(rejected, []);
+  const [result] = rankScholarships({ ...profile, negara_tujuan: "Indonesia" }, "", entries, "2026-11-29").results;
+  assert.equal(result.name, name);
+  assert.equal(result.program.evidence?.pendanaan, name);
+  assert.deepEqual(result.program.levels, []);
+  assert.deepEqual(result.program.countries, []);
+  assert.equal(result.program.deadline, "");
+  assert.equal(result.program.application_status, "unknown");
+  assert.deepEqual(result.limits, ["Jenjang tidak tertulis", "Negara tempat studi belum terkonfirmasi", "Jadwal pendaftaran belum terkonfirmasi"]);
+});
+
+test("directory entries can cite their own section without repeating the program name", () => {
+  const degree = "Program ini membiayai studi magister selama dua tahun.";
+  const page = `## Cendekia Nusantara\n${degree}\n## Penerimaan Reguler\nInformasi penerimaan mahasiswa.`;
+  const { entries } = reviewPage({ page_type: "daftar", scholarships: ["Cendekia Nusantara", "Penerimaan Reguler"].map(name => ({
+    name, levels: ["S2"], level_quote: degree, funding_quote: degree,
+  })) }, page, "https://kampus.ac.id/daftar", "S2", ["indonesia"]);
+  assert.deepEqual(entries.map(entry => [entry.name, entry.levels]), [["Cendekia Nusantara", ["S2"]]]);
 });
 
 test("a heading that names the program and degree stands in for a quote without the degree", () => {
@@ -111,6 +139,7 @@ test("discovery sends only recognised scholarship categories to providers", () =
   });
   const queries = firecrawlQueries(privateDetails, notes, "2027-08-01");
   assert.equal(queries.length, 5);
+  assert.equal(queries[0], "beasiswa S2 di hong kong");
   assert.match(queries[0], /hong kong/);
   assert.ok(queries.every((query) => query.includes("hong kong")));
   assert.match(firecrawlQueries({ ...privateDetails, negara_tujuan: "" }, notes, "2027-08-01")[1], /Japan/);
@@ -208,13 +237,15 @@ test("Firecrawl shows evidenced scholarships for the target degree and country, 
   });
   const steps: string[] = [];
   const output = await runSearch(targetProfile, notes, (step) => steps.push(step), "2026-11-26", cache);
-  assert.deepEqual(output.usage, { firecrawl_searches: 9, firecrawl_pages: 1 });
+  assert.deepEqual(output.usage, { firecrawl_searches: 10, firecrawl_pages: 1 });
   assert.equal(output.results[0].name, "Program LPDP");
   assert.deepEqual(Object.fromEntries(output.results.map((r) => [r.name, r.limits])), {
     "Program LPDP": [],
     "Beasiswa Expired": ["Deadline periode ini lewat, pantau periode berikutnya"],
     "Beasiswa Upcoming": ["Pendaftaran baru dibuka 29 November 2026"],
     "Beasiswa Tutup Dini": ["Pendaftaran periode ini sudah ditutup, pantau periode berikutnya"],
+    "Beasiswa Tanpa Periode": ["Jadwal pendaftaran belum terkonfirmasi"],
+    "Beasiswa Tanggal Salah": ["Jadwal pendaftaran belum terkonfirmasi"],
   });
   assert.deepEqual(output.results[0].program.levels, ["S1", "S2"]);
   const discovery = requests.filter((r) => r.path === "/v2/search" && !r.body.query.includes("awardee"));
@@ -227,19 +258,16 @@ test("Firecrawl shows evidenced scholarships for the target degree and country, 
   cache = openStore(path, legacy);
   const repeated = await runSearch(targetProfile, notes, () => {}, "2026-11-26", cache);
   assert.equal(repeated.usage?.firecrawl_pages, 0);
-  assert.deepEqual(repeated.results.map((r) => r.level), ["S1/S2", "S1/S2", "S1/S2", "S1/S2"]);
+  assert.deepEqual(repeated.results, JSON.parse(JSON.stringify(output.results)));
   assert.equal(repeated.results[0].program.source_checked_at, output.results[0].program.source_checked_at);
   assert.equal(requests.filter((request) => request.path === "/v2/scrape").length, 1);
-  const laterSteps: string[] = [];
-  const later = await runSearch(targetProfile, notes, (step) => laterSteps.push(step), "2026-11-27", cache);
+  const later = await runSearch(targetProfile, notes, () => {}, "2026-11-27", cache);
   assert.ok(later.results.every((r) => r.limits.length === 1));
   assert.deepEqual(later.results.find((r) => r.name === "Program LPDP")?.limits, ["Deadline periode ini lewat, pantau periode berikutnya"]);
   const pageStep = steps.find((step) => step.startsWith("Membaca lpdp.kemenkeu.go.id"));
-  assert.match(pageStep ?? "", /8 lainnya kurang bukti: 2 lokasi studi tidak terbukti, .*1 tanpa bukti beasiswa atau bantuan biaya$/);
-  assert.ok(steps.includes("3 kandidat berbukti belum buka atau sudah tutup per 2026-11-26; tetap ditampilkan dengan label jadwal pendaftaran"));
-  assert.ok(laterSteps.includes("4 kandidat berbukti belum buka atau sudah tutup per 2026-11-27; tetap ditampilkan dengan label jadwal pendaftaran"));
+  assert.match(pageStep ?? "", /6 disaring/);
   assert.equal(later.usage?.firecrawl_pages, 0);
-  assert.equal(later.usage?.firecrawl_searches, 9);
+  assert.equal(later.usage?.firecrawl_searches, 10);
   assert.doesNotMatch(JSON.stringify(requests), /catatan-pribadi|localhost/);
 });
 

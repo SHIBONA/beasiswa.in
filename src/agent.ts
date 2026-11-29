@@ -79,10 +79,10 @@ export function firecrawlQueries(p: Profile, notes: string, today: string) {
   const nextYear = Number(year) + 1;
   const intake = today.slice(5, 7) >= "09" ? nextYear : year;
   return [
-    `beasiswa ${level} ${first ?? "luar negeri"} ${fullFunding ? "fully funded " : ""}pendaftaran deadline ${intake}`,
-    `${englishLevel} scholarship ${inEnglish(second)} for Indonesian students applications open ${intake}`,
-    `beasiswa ${level} ${third ?? "luar negeri"} ${fields.join(" ") || "internasional"} jadwal pendaftaran ${intake}`,
-    `${englishLevel} scholarship ${inEnglish(first)} application period ${year} ${nextYear}${first === "jepang" ? " site:ac.jp" : ""}`,
+    `beasiswa ${level}${first ? ` di ${first}` : ""}`,
+    `${englishLevel} scholarships ${inEnglish(second)} for Indonesian students`,
+    ["beasiswa", level, third, ...fields, fields.length ? "" : "universitas"].filter(Boolean).join(" "),
+    `pendaftaran beasiswa ${level} ${first ?? "mahasiswa Indonesia"}${fullFunding ? " pendanaan penuh" : ""} ${intake}`,
     `${englishLevel} scholarship ${inEnglish(first)} application deadline ${intake}${first === "jepang" ? " (site:go.jp OR site:ac.jp)" : ""}`,
   ];
 }
@@ -277,7 +277,7 @@ const FC_ITEM = {
     countries: { type: "array", items: { type: "string" }, description: "Negara tempat studi, Bahasa Indonesia, huruf kecil" },
     location_quote: quoteField("Bukti negara tempat kuliah pada jalur ini: kalimat yang menyebut nama negaranya (misalnya \"di Jepang\" atau \"in Japan\"), bukan asal pendaftar atau lokasi pemberi dana"),
     levels: { type: "array", items: { type: "string", enum: LEVELS }, description: "Jenjang studi yang dibiayai program ini. Isi array kosong jika jenjang yang dibiayai tidak tertulis." },
-    level_quote: quoteField("Bukti bahwa beasiswa ini membiayai jenjang tujuan: kalimat atau judul yang menyebut jenjangnya secara tertulis (S1/S2/S3, sarjana, magister/master, doktor/PhD, 修士/博士). Judul halaman atau judul program boleh dipakai. Pada halaman daftar, kutipan harus mencantumkan nama program dan jenjang yang dibiayai dalam satu entri"),
+    level_quote: quoteField("Kutip jenjang yang dibiayai dari judul atau isi entri program. Sertakan nama program dalam kutipan jika tersedia"),
     funding: { type: "string", enum: ["Penuh", "Sebagian", ""] },
     funding_quote: quoteField("Bukti bahwa program ini menawarkan beasiswa atau bantuan biaya studi, termasuk cakupan dana jika tertulis"),
     opens_at: { type: "string", description: "Tanggal mulai pendaftaran beasiswa, YYYY-MM-DD, kosong jika tidak tertulis" },
@@ -321,6 +321,7 @@ const DEGREE_TERMS: Record<string, RegExp> = {
 
 // Verified quotes are page text, so they can keep markdown emphasis such as _master_ or *di Jepang*.
 const plain = (quote: string) => quote.replace(/[*_]+/g, " ").replace(/\s+/g, " ");
+const normalizeName = (s: string) => plain(s).trim().toLowerCase();
 
 function mentionsStudyLevel(quote: string, target: string) {
   // Remove mentions of a previous qualification, preserving a separate funded degree in the same sentence.
@@ -329,9 +330,10 @@ function mentionsStudyLevel(quote: string, target: string) {
   return DEGREE_TERMS[target].test(plain(quote).replace(prerequisite, ""));
 }
 
-export function hasAwardEvidence(evidence: Pick<Evidence, "jenjang" | "pendanaan">) {
-  return /\b(?:beasiswa|scholarships?|fellowships?|stipends?|membiayai|dibiayai|ditanggung|tunjangan|funded|funding|tuition (?:fee )?(?:waiver|exemption)|financial (?:aid|support)|bantuan (?:biaya|pendidikan))\b|奨学金|授業料免除/i
-    .test(plain(`${evidence.jenjang} ${evidence.pendanaan}`));
+function mentionsAward(text: string) {
+  if (/\b(?:tidak (?:ada|menawarkan|menyediakan) beasiswa|beasiswa tidak (?:tersedia|ditawarkan)|no scholarships?|(?:not offer|ineligible for) scholarships?)\b/i.test(plain(text))) return false;
+  return /\b(?:beasiswa|scholarships?|fellowships?|stipends?|study grants?|tuition grants?|membiayai|dibiayai|ditanggung|tunjangan|pendanaan|funded|funding|tuition (?:fee )?(?:waiver|exemption)|financial (?:aid|support)|bantuan (?:biaya|pendidikan|uang kuliah)|keringanan (?:biaya kuliah|ukt))\b|奨学金|授業料免除/i
+    .test(plain(text));
 }
 
 function readDateInQuote(value: unknown, quote: string) {
@@ -351,11 +353,6 @@ function readDateInQuote(value: unknown, quote: string) {
   return new RegExp(`\\b(?:${year}[-/.]${m}[-/.]${d}|${d} (?:${months})\\.? ${year}|(?:${months})\\.? ${d}(?:st|nd|rd|th)?(?:,)? ${year})\\b|${year}年\\s*${m}月\\s*${d}日`).test(text);
 }
 
-export function hasOpenApplication(entry: Pick<Scholarship, "opens_at" | "application_status"> & { deadline?: string }, today: string) {
-  return Boolean(entry.deadline && entry.deadline >= today && entry.application_status !== "closed" && entry.application_status !== "upcoming" &&
-    (entry.opens_at ? entry.opens_at <= today : entry.application_status === "open"));
-}
-
 function matchesStudyDestination(entry: WebScholarship, destinations: string[]) {
   if (!destinations.length) return true;
   const advertised = discoveryCountries(entry.countries.join(","), "");
@@ -366,27 +363,60 @@ function matchesStudyDestination(entry: WebScholarship, destinations: string[]) 
 
 // The extraction instructions for one page; eval/extraction runs other models with the same text.
 export function extractionPrompt(target: string, destinations: string[], today: string) {
-  return `${FC_PROMPT} Cari beasiswa jenjang ${target} (S1 sarjana, S2 magister, S3 doktor, Exchange pertukaran) untuk negara studi ${destinations.join(", ") || "mana saja"}. Tanggal saat ini ${today}. Ambil periode pendaftaran terbaru, termasuk yang akan dibuka atau yang baru ditutup, asalkan tanggalnya tertulis. Untuk setiap hasil, kutip lokasi kampus dan tanggal mulai serta tanggal tutup pendaftaran beasiswa untuk jalur dan periode yang sama. Pilih kutipan yang memuat hari, bulan dan tahun. Jika tanggal mulai tidak disebut, kutip pernyataan bahwa pendaftaran sedang dibuka untuk periode tersebut. Jangan gunakan jadwal pengumuman, pendaftaran reguler kampus atau periode yang lebih lama dari periode terbaru. Untuk program di Jepang, kutip bahwa studi berlangsung di Jepang.`;
+  return `${FC_PROMPT} Utamakan beasiswa jenjang ${target} untuk studi di ${destinations.join(", ") || "negara mana saja"}. Sertakan juga program yang informasi jenjang, lokasi, atau jadwalnya belum lengkap. Kosongkan detail yang belum tertulis. Kutip nama atau penjelasan yang menunjukkan bantuan biaya studi. Hari ini ${today}. Gunakan periode pendaftaran beasiswa terbaru yang dijelaskan. Kutip lokasi studi dan jadwal dari jalur tersebut. Isi tanggal hanya jika hari, bulan dan tahun jelas. Pisahkan jadwal beasiswa dari jadwal penerimaan mahasiswa biasa.`;
 }
 
-// Turns one extracted page into cards that have every piece of evidence, plus why the rest were left out.
-// Shared by the live search and eval/extraction, so the eval scores what the app would show.
 export function reviewPage(json: unknown, markdown: string, finalUrl: string, target: string, destinations: string[]) {
   const pageType = record(json).page_type;
-  const reviewed = toEntries(json, markdown, finalUrl)
-    .map((entry) => withHeadingDegree(entry, markdown, pageType, target))
-    .map((entry) => ({ entry, reason: missingEvidence(entry, pageType, target, destinations) }));
-  return {
-    entries: reviewed.filter(({ reason }) => !reason).map(({ entry }) => entry),
-    rejected: reviewed.flatMap(({ entry, reason }) => (reason ? [{ name: entry.name, reason }] : [])),
-  };
+  const sections = pageType === "daftar" ? markdown.split(/(?=^#{1,6}\s)/m) : [];
+  const entries: WebScholarship[] = [];
+  const rejected: { name: string; reason: string }[] = [];
+  for (const raw of toEntries(json, markdown, finalUrl)) {
+    const entry = withHeadingDegree(raw, markdown, pageType, target);
+    const nameOnPage = verifyQuote(entry.name, markdown);
+    const { jenjang, pendanaan, lokasi, pembukaan } = entry.evidence;
+    const name = normalizeName(entry.name);
+    const section = sections.find((s) => normalizeName(s.split("\n", 1)[0].replace(/^#{1,6}\s+/, "")) === name);
+    const belongsToProgram = (quote: string) => pageType === "program" || normalizeName(quote).includes(name) || Boolean(section && verifyQuote(quote, section));
+    const degreeQuote = belongsToProgram(jenjang) ? jenjang : "";
+    const fundingQuote = belongsToProgram(pendanaan) ? pendanaan : "";
+    const awardQuote = [fundingQuote, degreeQuote, nameOnPage].find(mentionsAward);
+    if (!awardQuote) {
+      rejected.push({ name: entry.name, reason: "tanpa bukti beasiswa atau bantuan biaya" });
+      continue;
+    }
+    const degreeText = `${nameOnPage} ${degreeQuote}`;
+    const levels = TARGETS.filter((level) => mentionsStudyLevel(degreeText, level))
+      .map((level) => level === "Exchange" ? "Exchange S1" : level);
+    const advertisedLevels = levels.length ? levels : entry.levels;
+    if (advertisedLevels.length && !opensLevel(advertisedLevels, target)) {
+      rejected.push({ name: entry.name, reason: `jenjang berbeda dari ${target}` });
+      continue;
+    }
+    if (destinations.length && lokasi && entry.countries.length && !matchesStudyDestination(entry, destinations)) {
+      rejected.push({ name: entry.name, reason: "lokasi studi tidak sesuai tujuan" });
+      continue;
+    }
+    const opensAt = readDateInQuote(entry.opens_at, pembukaan) ? entry.opens_at : "";
+    const openNow = !entry.opens_at && /\b(?:applications? (?:is |are )?(?:(?:now|currently) )?open|pendaftaran (?:sedang |telah |resmi )?dibuka)\b|受付中|募集中/i.test(pembukaan)
+      && !/\b(?:not|will|soon|mulai|akan|belum|ditutup|closed)\b|受付終了|募集終了/i.test(pembukaan);
+    entries.push({
+      ...entry, levels, countries: lokasi ? entry.countries : [], country: lokasi ? entry.country : "Tidak tertulis",
+      funding: fundingQuote ? entry.funding : "Tidak tertulis",
+      evidence: { ...entry.evidence, jenjang: degreeQuote || (levels.length ? nameOnPage : ""), pendanaan: awardQuote },
+      opens_at: opensAt,
+      deadline: readDateInQuote(entry.deadline, entry.evidence.deadline) ? entry.deadline : "",
+      application_status: entry.application_status === "open" && !openNow && !opensAt ? "unknown" : entry.application_status,
+    });
+  }
+  return { entries, rejected };
 }
 
 export async function readTargetPage(url: string, target: string, destinations: string[], today: string) {
   const { json, markdown, finalUrl } = await scrapeJson(url, FC_SCHEMA, extractionPrompt(target, destinations, today));
   const checkedAt = new Date().toISOString();
   const { entries, rejected } = reviewPage(json, markdown, finalUrl, target, destinations);
-  return { entries: entries.map((entry) => ({ ...entry, source_checked_at: checkedAt })), rejected, checkedAt, finalUrl, quotes: askedQuotes(json) };
+  return { entries: entries.map((entry) => ({ ...entry, source_checked_at: checkedAt })), rejected, checkedAt, finalUrl };
 }
 
 // The extractor sometimes quotes a sentence without the degree although the page title names it, as in
@@ -404,25 +434,6 @@ export function withHeadingDegree(entry: WebScholarship, markdown: string, pageT
   if (!heading) return entry;
   const level = target === "Exchange" ? "Exchange S1" : target;
   return { ...entry, levels: [...new Set([...entry.levels, level])], evidence: { ...entry.evidence, jenjang: heading } };
-}
-
-// The first piece of evidence a card needs but the page does not quote, or "" when it has all of them.
-export function missingEvidence(entry: WebScholarship, pageType: unknown, target: string, destinations: string[]) {
-  const quote = entry.evidence.jenjang;
-  if (!opensLevel(entry.levels, target)) return `jenjang ${target} tidak tercantum`;
-  if (!mentionsStudyLevel(quote, target)) return `kutipan tidak menyebut jenjang ${target}`;
-  if (!hasAwardEvidence(entry.evidence)) return "tanpa bukti beasiswa atau bantuan biaya";
-  if (!matchesStudyDestination(entry, destinations)) return "lokasi studi tidak terbukti";
-  if (!readDateInQuote(entry.deadline, entry.evidence.deadline)) return "tanggal tutup tidak terkutip lengkap";
-  const opens = entry.evidence.pembukaan;
-  const openEvidence = entry.opens_at ? readDateInQuote(entry.opens_at, opens) :
-    entry.application_status === "open" &&
-    /\b(?:applications? (?:is |are )?(?:(?:now|currently) )?open|pendaftaran (?:sedang |telah |resmi )?dibuka)\b|受付中|募集中/i.test(opens) &&
-    !/\b(?:not|will|soon|mulai|akan|belum|ditutup|closed)\b|受付終了|募集終了/i.test(opens);
-  if (!openEvidence) return "tanggal buka atau status pendaftaran tidak terbukti";
-  // A degree quoted for another scholarship on a directory page cannot support this card.
-  if (pageType !== "program" && !quote.toLowerCase().includes(entry.name.toLowerCase())) return "bukti jenjang milik program lain";
-  return "";
 }
 
 // "2 lokasi studi tidak terbukti, 1 tanggal tutup tidak terkutip lengkap"
@@ -465,9 +476,6 @@ export function toEntries(json: unknown, markdown: string, url: string) {
 }
 
 const quoteCount = (e: WebScholarship) => Object.values(e.evidence).filter((quote) => typeof quote === "string" && quote).length + e.evidence.kriteria.length;
-const askedQuotes = (json: unknown) => array(record(json).scholarships, FC_MAX_PER_PAGE).map(record)
-  .flatMap((i) => [i.level_quote, i.location_quote, i.opens_at_quote, i.min_gpa_quote, i.ielts_quote, i.deadline_quote, i.funding_quote, i.work_quote, ...array(i.selection_criteria, 4).map((c) => record(c).quote)])
-  .filter((x) => typeof x === "string" && x.trim()).length;
 
 export function pickPages<T extends { url: string }>(searchResults: T[], limit: number) {
   const seen = new Set<string>();
@@ -507,13 +515,10 @@ async function runFirecrawl(p: Profile, notes: string, onStep: Step, today: stri
   onStep(`Menyaring ${total} URL: ${duplicates} duplikat & ${blocked} media sosial dibuang, ${official} situs resmi didahulukan → ${pages.length} halaman diperiksa`);
   onStep(`Firecrawl Scrape: memeriksa ${pages.length} halaman dan memakai ulang sumber yang masih baru…`);
 
-  let quotes = 0;
-  let verified = 0;
   let scrapeRequests = 0;
   const cutoff = new Date(Date.now() - SOURCE_MAX_AGE_MS).toISOString();
   const scraped = await pool(pages, FC_CONCURRENCY, async (page): Promise<WebScholarship[]> => {
-    // Extraction now selects a degree before the per-page item limit is applied.
-    const key = JSON.stringify(["application-window", normalizeUrl(page.url), target, destinations]);
+    const key = JSON.stringify(["scholarship-discovery-v2", normalizeUrl(page.url), target, destinations]);
     const cached = sourceCache?.readSource(key, cutoff);
     if (cached) {
       onStep(`Memakai ulang ${hostOf(page.url)} → ${cached.length} beasiswa untuk ${target}`);
@@ -525,15 +530,13 @@ async function runFirecrawl(p: Profile, notes: string, onStep: Step, today: stri
     const host = hostOf(finalUrl);
     if (!entries.length) {
       onStep(rejected.length
-        ? `Membaca ${host} → ${rejected.length} program terbaca, belum ada yang berbukti lengkap: ${rejectionSummary(rejected)}`
+        ? `Membaca ${host} → ${rejected.length} program disaring (${rejectionSummary(rejected)})`
         : `Membaca ${host} → tidak ada program beasiswa yang terbaca di halaman ini`);
       return [];
     }
     sourceCache?.writeSource(key, checkedAt, entries, cutoff);
     const ok = entries.reduce((n, e) => n + quoteCount(e), 0);
-    const others = rejected.length ? ` · ${rejected.length} lainnya kurang bukti: ${rejectionSummary(rejected)}` : "";
-    quotes += pageData.quotes;
-    verified += ok;
+    const others = rejected.length ? ` · ${rejected.length} disaring (${rejectionSummary(rejected)})` : "";
     if (entries.length > 1) {
       onStep(`Membaca ${host} → halaman daftar: ${entries.length} beasiswa (${entries.slice(0, 3).map((e) => e.name).join(", ")}${entries.length > 3 ? ", …" : ""}) · ${ok} kutipan terverifikasi${others}`);
     } else {
@@ -547,14 +550,11 @@ async function runFirecrawl(p: Profile, notes: string, onStep: Step, today: stri
   if (failures.length) onStep(`${failures.length} halaman gagal dibaca atau ditolak.`);
   if (pages.length && failures.length === pages.length) throw failures[0].error;
   const entries = dedupe(scraped.flatMap((r) => failed(r) ? [] : r));
-  const notOpen = entries.filter((entry) => !hasOpenApplication(entry, today)).length;
-  if (notOpen) onStep(`${notOpen} kandidat berbukti belum buka atau sudah tutup per ${today}; tetap ditampilkan dengan label jadwal pendaftaran`);
-  if (quotes) onStep(`Validasi kutipan baru: ${verified} dari ${quotes} cocok kata per kata dengan teks halaman`);
 
   const { results, expired }: { results: AgentResult[]; expired: number } = rankScholarships(p, notes, entries, today);
   const usage = { firecrawl_searches: queries.length, firecrawl_pages: scrapeRequests };
   if (!results.length) {
-    onStep("Tidak ada beasiswa dengan bukti jenjang, lokasi, dan periode pendaftaran dari halaman yang diperiksa.");
+    onStep("Belum ditemukan program beasiswa yang relevan di halaman yang diperiksa.");
     return { results, expired, usage };
   }
 
