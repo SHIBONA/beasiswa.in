@@ -1,3 +1,5 @@
+[![Verification](https://github.com/SHIBONA/beasiswa.in/actions/workflows/verification.yml/badge.svg)](https://github.com/SHIBONA/beasiswa.in/actions/workflows/verification.yml)
+
 # beasiswa.in
 
 beasiswa.in is a local scholarship finder that ranks programs by how well they match your academic background and study plans. You can fill in your profile by hand or upload a PDF of your CV to get started.
