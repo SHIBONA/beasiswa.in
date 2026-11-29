@@ -30,8 +30,8 @@ export function ResultCard({ result: r, saved, busy = false, fromBookmarks = fal
   const checkedDate = checked && Number.isFinite(Date.parse(checked))
     ? new Date(checked).toLocaleDateString("id-ID", { timeZone: "Asia/Jakarta", day: "numeric", month: "long", year: "numeric" })
     : "";
-  const quotes = evidence?.jenjang
-    ? [["Jenjang", evidence.jenjang], ["Lokasi studi", evidence.lokasi], ["Pendaftaran dibuka", evidence.pembukaan], ["Batas pendaftaran", evidence.deadline]].filter(([, quote]) => quote)
+  const quotes = evidence
+    ? [["Jenjang", evidence.jenjang], ["Pendanaan", evidence.pendanaan], ["Lokasi studi", evidence.lokasi], ["Pendaftaran dibuka", evidence.pembukaan], ["Batas pendaftaran", evidence.deadline]].filter(([, quote]) => quote)
     : [];
   const facts = [r.provider, r.country, r.level, r.funding && `Dana ${r.funding.toLowerCase()}`].filter(Boolean);
 

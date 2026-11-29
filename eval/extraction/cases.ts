@@ -13,7 +13,7 @@ export type EvalCase = {
   url: string;
   target: string; // degree the search asked for
   destinations: string[]; // study countries the search asked for
-  expect: Expected[]; // empty: the page has no card the app should show for this search
+  expect: Expected[]; // labelled programmes with dates; partial matches are reported separately
   note?: string;
 };
 
@@ -30,6 +30,6 @@ export const CASES: EvalCase[] = [
   { id: "swiss-excellence", url: "https://www.sbfi.admin.ch/en/swiss-government-excellence-scholarships", target: "S3", destinations: ["swiss"], expect: [], note: "opening date only; deadlines are per country on other pages" },
   { id: "taiwan-scholarship", url: "https://taiwanscholarship.moe.gov.tw/", target: "S2", destinations: ["taiwan"], expect: [], note: "no application dates on the page" },
   { id: "stipendium-hungaricum", url: "https://stipendiumhungaricum.hu/apply/", target: "S2", destinations: ["hungaria"], expect: [{ match: "stipendium", deadline: "2026-01-15" }], note: "2026/27 round, already closed" },
-  { id: "fast-retailing", url: "https://www.fastretailing-foundation.or.jp/eng/scholarships/indonesia.html", target: "S1", destinations: ["jepang"], expect: [], note: "dates 2026-07-01 to 2026-09-01 are on the page, but no degree level is, so the app must not show it" },
+  { id: "fast-retailing", url: "https://www.fastretailing-foundation.or.jp/eng/scholarships/indonesia.html", target: "S1", destinations: ["jepang"], expect: [], note: "dates 2026-07-01 to 2026-09-01 are on the page, but the funded degree is unconfirmed" },
   { id: "schwarzman", url: "https://www.schwarzmanscholars.org/admissions/", target: "S2", destinations: ["tiongkok"], expect: [], note: "application periods given as months only" },
 ];

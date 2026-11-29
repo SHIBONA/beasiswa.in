@@ -115,7 +115,8 @@ export function scoreScholarship(profile: Profile, notes: string, s: Scholarship
   else if (hits.length) {
     const single = s.countries.length <= 2;
     add("negara", "Negara", single ? 20 : 15, single ? `Negara tujuanmu (${s.country}) adalah lokasi program ini` : `Mendanai studi di ${hits.map((h) => country(h).replace(/\b\w/g, (c) => c.toUpperCase())).join(", ")} (1 dari ${s.countries.length} negara tujuan program)`, true, countryRule);
-  } else add("negara", "Negara", 0, `Program di ${s.country}, bukan negara tujuanmu (${[...wanted].join(", ")})`, false, countryRule);
+  } else if (s.source === "firecrawl" && !s.countries.length) add("negara", "Negara", 0, "Negara tempat studi belum terkonfirmasi", false, countryRule);
+  else add("negara", "Negara", 0, `Program di ${s.country}, bukan negara tujuanmu (${[...wanted].join(", ")})`, false, countryRule);
 
   const items = splitAchievements(profile.prestasi).map(classifyAchievement);
   const { scored, total } = scoreAchievements(items, values);
@@ -142,7 +143,7 @@ export function scoreScholarship(profile: Profile, notes: string, s: Scholarship
 
   // [points, detail, rule, quote]
   const penalties: [number, string, string, string][] = [];
-  if (!levelOk) penalties.push([30, s.levels.length ? `Tidak membuka jenjang ${profile.jenjang_tujuan} (hanya ${s.levels.join("/")})` : "Jenjang program tidak tertulis di halaman", "Jenjang adalah syarat mutlak; program untuk jenjang lain tetap ditampilkan sebagai referensi.", ""]);
+  if (!levelOk && (s.levels.length || s.source !== "firecrawl")) penalties.push([30, s.levels.length ? `Tidak membuka jenjang ${profile.jenjang_tujuan} (hanya ${s.levels.join("/")})` : "Jenjang program tidak tertulis di halaman", "Jenjang adalah syarat mutlak; program untuk jenjang lain tetap ditampilkan sebagai referensi.", ""]);
   if (s.min_sem && (semester < s.min_sem || semester > (s.max_sem ?? Infinity))) penalties.push([15, `Khusus semester ${s.min_sem === s.max_sem ? s.min_sem : `${s.min_sem}–${s.max_sem}`} (kamu semester ${semester || "?"})`, "Batas semester adalah syarat mutlak; di luar rentang berkas tidak diproses.", ""]);
   if (s.work_years) penalties.push([10, `Butuh pengalaman kerja min ${s.work_years} tahun`, "Pengalaman kerja tidak tercatat di profil mahasiswa, jadi dianggap belum terpenuhi.", ev.kerja ?? ""]);
   if (s.need_based && !profile.butuh_pendanaan) penalties.push([10, "Khusus mahasiswa dari keluarga kurang mampu", "Program berbasis kebutuhan ekonomi; profilmu tidak menandai butuh pendanaan.", ""]);
@@ -192,10 +193,12 @@ export function limitsOf(s: Scholarship, targetLevel: string, today: string) {
   const limits: string[] = [];
   if (!s.levels.length) limits.push("Jenjang tidak tertulis");
   else if (!opensLevel(s.levels, targetLevel)) limits.push(`Bukan untuk ${targetLevel}`);
+  if (s.source === "firecrawl" && !s.countries.length) limits.push("Negara tempat studi belum terkonfirmasi");
   if (isExpired(s.deadline, today)) limits.push("Deadline periode ini lewat, pantau periode berikutnya");
   else if (s.application_status === "closed") limits.push("Pendaftaran periode ini sudah ditutup, pantau periode berikutnya");
   else if (s.opens_at && s.opens_at > today) limits.push(`Pendaftaran baru dibuka ${longDate(s.opens_at)}`);
   else if (s.application_status === "upcoming") limits.push("Pendaftaran periode ini belum dibuka");
+  else if (s.source === "firecrawl" && (!s.deadline || (!s.opens_at && s.application_status !== "open"))) limits.push("Jadwal pendaftaran belum terkonfirmasi");
   if (s.official === false) limits.push("Sumber belum terverifikasi sebagai penyelenggara, cek ke situs resmi");
   if (LOCAL_ONLY.test(`${s.name} ${s.requirements ?? ""}`)) limits.push("Tampaknya khusus warga lokal, cek kelayakan WNI");
   return limits;

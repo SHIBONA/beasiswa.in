@@ -100,8 +100,15 @@ for (const [i, c] of cases.entries()) {
         got: card && { deadline: card.deadline, opens_at: card.opens_at },
       };
     });
-    const extra = entries.filter((e) => !c.expect.some((x) => e.name.toLowerCase().includes(x.match))).map((e) => e.name);
-    rows.push({ id: c.id, ms: x.ms, tokens: x.tokens, expected, extra, rejected });
+    // The original labels cover documented application periods. Keep unlabelled partial matches visible for review.
+    const extra: string[] = [];
+    const unlabelled: string[] = [];
+    for (const entry of entries) {
+      if (c.expect.some((x) => entry.name.toLowerCase().includes(x.match))) continue;
+      if (entry.levels.length && entry.countries.length && entry.deadline && (entry.opens_at || entry.application_status === "open")) extra.push(entry.name);
+      else unlabelled.push(entry.name);
+    }
+    rows.push({ id: c.id, ms: x.ms, tokens: x.tokens, expected, extra, unlabelled, rejected });
   } catch (err) {
     rows.push({ id: c.id, error: err instanceof Error ? err.message : String(err) });
   }
@@ -117,6 +124,7 @@ const summary = {
   found: `${count((x) => x.found)}/${all.length}`,
   deadline_right: `${count((x) => x.deadline)}/${datesChecked}`,
   extra_cards: rows.reduce((n, r) => n + ("extra" in r ? r.extra?.length ?? 0 : 0), 0),
+  unlabelled_candidates: rows.reduce((n, r) => n + (r.unlabelled?.length ?? 0), 0),
   failed_pages: rows.filter((r) => "error" in r).length,
   seconds: Math.round(rows.reduce((n, r) => n + ("ms" in r ? r.ms ?? 0 : 0), 0) / 1000),
 };

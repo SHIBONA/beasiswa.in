@@ -116,7 +116,7 @@ function ResultsList({ search, savedIds }: { search: Search; savedIds: string[] 
   if (!search.results.length) {
     return (
       <p className="text-muted-foreground">
-        Belum ada beasiswa dengan bukti jenjang, lokasi, dan jadwal pendaftaran dari halaman yang diperiksa. Langkah agen di atas menunjukkan bukti apa yang kurang di tiap halaman.
+        Belum ditemukan beasiswa yang relevan. Lihat halaman yang diperiksa di langkah agen.
       </p>
     );
   }
@@ -137,7 +137,7 @@ function ResultsList({ search, savedIds }: { search: Search; savedIds: string[] 
         <section className="space-y-4">
           <div className="space-y-1">
             <h2 className="text-lg font-semibold">{rest.length} beasiswa dengan catatan</h2>
-            <p className="text-sm text-muted-foreground">Jenjang, jadwal pendaftaran, atau sumbernya belum pas. Baca catatan di tiap kartu.</p>
+            <p className="text-sm text-muted-foreground">Baca catatan di tiap kartu untuk mengetahui syarat atau jadwal yang perlu kamu cek.</p>
           </div>
           {rest.map(card)}
         </section>
