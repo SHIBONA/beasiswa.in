@@ -55,4 +55,35 @@ describe('Profil Beasiswa', () => {
     await expect(screen.getByRole('heading', { name: 'Cari Beasiswa' })).toBeVisible();
     await expect(screen.getByText(major, { exact: false })).toBeVisible();
   });
+
+  test('saves a profile without a language test and preserves optional fields when folded', async ({ app, screen, browser }) => {
+    await app.open('/profil');
+    await screen.getByLabel('Program studi').fill('Teknik Elektro');
+    await browser.locator('[name=ipk]').fill('3.62');
+    await screen.getByLabel('Semester').fill('7');
+    const noTest = screen.getByRole('checkbox', { name: 'Belum ikut tes bahasa' });
+    const score = browser.locator('[name=skor_bahasa]');
+    await noTest.uncheck();
+    await score.fill('6.5');
+    await noTest.check();
+    await expect(score).toHaveCount(0);
+    await noTest.uncheck();
+    await expect(score).toHaveValue('6.5');
+    await noTest.check();
+
+    const preferences = browser.locator('form summary');
+    const country = browser.locator('[name=negara_tujuan]');
+    await expect(country).not.toBeVisible();
+    await preferences.press('Enter');
+    await country.fill('Jepang');
+    await preferences.tap();
+    await screen.getByRole('button', 'Simpan profil').tap();
+    await expect(screen.getByRole('heading', { name: 'Cari Beasiswa' })).toBeVisible();
+
+    await app.open('/profil');
+    await expect(noTest).toBeChecked();
+    await expect(score).toHaveCount(0);
+    await preferences.tap();
+    await expect(country).toHaveValue('Jepang');
+  });
 });

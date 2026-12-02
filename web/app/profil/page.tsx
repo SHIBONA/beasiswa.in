@@ -21,14 +21,19 @@ import { NAV } from "@/lib/nav";
 import { MAX_CV_BYTES, pdfText } from "@/lib/pdf";
 
 // Form values stay strings while typing; numbers are parsed on save.
-type Form = Omit<Profile, "ipk" | "semester" | "skor_bahasa"> & { ipk: string; semester: string; skor_bahasa: string };
-type Field = Exclude<keyof Form, "butuh_pendanaan">;
+type Form = Omit<Profile, "ipk" | "semester" | "skor_bahasa"> & {
+  ipk: string; semester: string; skor_bahasa: string; belumTesBahasa: boolean;
+};
+type Field = Exclude<keyof Form, "butuh_pendanaan" | "belumTesBahasa">;
 
 const EMPTY: Form = {
-  jenjang_saat_ini: "S1", jenjang_tujuan: "S2", prodi: "", ipk: "", semester: "", skor_bahasa: "",
+  jenjang_saat_ini: "S1", jenjang_tujuan: "S2", prodi: "", ipk: "", semester: "", skor_bahasa: "", belumTesBahasa: false,
   negara_tujuan: "", bidang_minat: "", prestasi: "", butuh_pendanaan: true,
 };
-const toForm = (p: Profile): Form => ({ ...p, ipk: String(p.ipk), semester: String(p.semester), skor_bahasa: String(p.skor_bahasa) });
+const toForm = (p: Profile): Form => ({
+  ...p, ipk: String(p.ipk), semester: String(p.semester),
+  skor_bahasa: p.skor_bahasa === 0 ? "" : String(p.skor_bahasa), belumTesBahasa: p.skor_bahasa === 0,
+});
 const FIELD_LABELS: Record<string, string> = {
   jenjang_saat_ini: "jenjang", prodi: "prodi", ipk: "IPK", semester: "semester", skor_bahasa: "skor bahasa", bidang_minat: "bidang minat", prestasi: "prestasi",
 };
@@ -45,6 +50,7 @@ export default function ProfilePage() {
   const [loadError, setLoadError] = useState("");
   const [error, setError] = useState("");
   const fileInput = useRef<HTMLInputElement>(null);
+  const preferences = useRef<HTMLDetailsElement>(null);
 
   useEffect(() => {
     api<ProfileResponse>("/profile").then(
@@ -69,7 +75,11 @@ export default function ProfilePage() {
       setCv({ kind: "steps", done: [`Teks CV terbaca (${text.length} karakter)`], now: "Mengambil data akademik…" });
       const { fields } = await api<CvParseResponse>("/cv/parse", sendJson("POST", { text }));
       const entries = Object.entries(fields).filter(([k]) => k in FIELD_LABELS);
-      setForm((current) => current && { ...current, ...Object.fromEntries(entries.map(([k, v]) => [k, String(v)])) });
+      setForm((current) => current && {
+        ...current, ...Object.fromEntries(entries.map(([k, v]) => [k, String(v)])),
+        belumTesBahasa: fields.skor_bahasa ? false : current.belumTesBahasa,
+      });
+      if ((fields.bidang_minat || fields.prestasi) && preferences.current) preferences.current.open = true;
       setFilled(new Set(entries.map(([k]) => k)));
       const names = entries.map(([k]) => FIELD_LABELS[k]);
       setCv(names.length
@@ -85,10 +95,11 @@ export default function ProfilePage() {
   async function save(e: FormEvent) {
     e.preventDefault();
     if (!form) return;
+    const { belumTesBahasa, ...fields } = form;
     const body: Profile = {
-      ...form,
+      ...fields,
       prodi: form.prodi.trim(), negara_tujuan: form.negara_tujuan.trim(), bidang_minat: form.bidang_minat.trim(), prestasi: form.prestasi.trim(),
-      ipk: Number(form.ipk), semester: Number(form.semester), skor_bahasa: Number(form.skor_bahasa),
+      ipk: Number(form.ipk), semester: Number(form.semester), skor_bahasa: belumTesBahasa ? 0 : Number(form.skor_bahasa),
     };
     setSaving(true);
     setError("");
@@ -168,20 +179,28 @@ export default function ProfilePage() {
                 <TextField id="f3" name="prodi" label="Program studi" fromCv={filled.has("prodi")} required maxLength={100} placeholder="Contoh: Teknik Elektro" value={form.prodi} onChange={set("prodi")} className="sm:col-span-2" />
                 <TextField id="f4" name="ipk" label="IPK" hint="skala 0 sampai 4" fromCv={filled.has("ipk")} type="number" inputMode="decimal" step="0.01" min="0" max="4" required value={form.ipk} onChange={set("ipk")} />
                 <TextField id="f5" name="semester" label="Semester" fromCv={filled.has("semester")} type="number" inputMode="numeric" min="1" max="14" required value={form.semester} onChange={set("semester")} />
-                <TextField id="f6" name="skor_bahasa" label="Skor bahasa" hint="IELTS atau setara, isi 0 jika belum tes" fromCv={filled.has("skor_bahasa")} type="number" inputMode="decimal" step="0.5" min="0" max="9" required value={form.skor_bahasa} onChange={set("skor_bahasa")} className="sm:col-span-2" />
-              </fieldset>
-              <fieldset className="grid min-w-0 gap-5">
-                <legend className="mb-4 w-full border-t pt-6 font-heading text-2xl">Preferensi dan prestasi <span className="font-sans text-sm text-muted-foreground">(opsional)</span></legend>
-                <TextField id="f7" name="negara_tujuan" label="Negara tujuan" hint="pisahkan dengan koma" maxLength={200} placeholder="Jepang, Australia…" value={form.negara_tujuan} onChange={set("negara_tujuan")} />
-                <TextField id="f8" name="bidang_minat" label="Bidang minat" fromCv={filled.has("bidang_minat")} maxLength={200} placeholder="Contoh: Energi terbarukan" value={form.bidang_minat} onChange={set("bidang_minat")} />
-                <div className="space-y-2">
-                  <FieldLabel htmlFor="f9" hint="pisahkan dengan titik koma" fromCv={filled.has("prestasi")}>Prestasi</FieldLabel>
-                  <Textarea id="f9" name="prestasi" autoComplete="off" aria-describedby={cvNote("f9", filled.has("prestasi"))} rows={4} maxLength={500} placeholder="Juara 2 lomba nasional; ketua himpunan…" value={form.prestasi} onChange={(e) => set("prestasi")(e.target.value)} />
+                <div className="space-y-2 sm:col-span-2">
+                  <Label className="min-h-11 w-fit cursor-pointer font-normal">
+                    <Checkbox checked={form.belumTesBahasa} onCheckedChange={(checked) => setForm({ ...form, belumTesBahasa: checked })} /> Belum ikut tes bahasa
+                  </Label>
+                  {!form.belumTesBahasa && <TextField id="f6" name="skor_bahasa" label="Skor bahasa" hint="IELTS atau setara" fromCv={filled.has("skor_bahasa")} type="number" inputMode="decimal" step="0.5" min="0" max="9" required value={form.skor_bahasa} onChange={set("skor_bahasa")} />}
                 </div>
-                <Label className="min-h-11 font-normal">
-                  <Checkbox checked={form.butuh_pendanaan} onCheckedChange={(checked) => setForm({ ...form, butuh_pendanaan: checked })} /> Saya butuh pendanaan penuh
-                </Label>
               </fieldset>
+              <details ref={preferences} className="border-y">
+                <summary className="min-h-11 py-3 font-heading text-xl hover:text-primary">Preferensi dan prestasi <span className="font-sans text-sm text-muted-foreground">(opsional)</span></summary>
+                <fieldset className="grid min-w-0 gap-5 pt-2 pb-4">
+                  <legend className="sr-only">Preferensi dan prestasi</legend>
+                  <TextField id="f7" name="negara_tujuan" label="Negara tujuan" hint="pisahkan dengan koma" maxLength={200} placeholder="Jepang, Australia…" value={form.negara_tujuan} onChange={set("negara_tujuan")} />
+                  <TextField id="f8" name="bidang_minat" label="Bidang minat" fromCv={filled.has("bidang_minat")} maxLength={200} placeholder="Contoh: Energi terbarukan" value={form.bidang_minat} onChange={set("bidang_minat")} />
+                  <div className="space-y-2">
+                    <FieldLabel htmlFor="f9" hint="pisahkan dengan titik koma" fromCv={filled.has("prestasi")}>Prestasi</FieldLabel>
+                    <Textarea id="f9" name="prestasi" autoComplete="off" aria-describedby={cvNote("f9", filled.has("prestasi"))} rows={4} maxLength={500} placeholder="Juara 2 lomba nasional; ketua himpunan…" value={form.prestasi} onChange={(e) => set("prestasi")(e.target.value)} />
+                  </div>
+                  <Label className="min-h-11 font-normal">
+                    <Checkbox checked={form.butuh_pendanaan} onCheckedChange={(checked) => setForm({ ...form, butuh_pendanaan: checked })} /> Saya butuh pendanaan penuh
+                  </Label>
+                </fieldset>
+              </details>
               {error && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
               <Button type="submit" size="lg" disabled={saving || reading}>{saving && <Spinner aria-hidden="true" />}Simpan profil</Button>
             </form>

@@ -1,4 +1,4 @@
-import type { BreakdownRow, Criterion, Evidence, Insight, Profile, RankedResult, Scholarship, ScoredAchievement } from "@beasiswa/shared";
+import { dateOnly, type BreakdownRow, type Criterion, type Evidence, type Insight, type Profile, type RankedResult, type Scholarship, type ScoredAchievement } from "@beasiswa/shared";
 export type { BreakdownRow, Criterion, Evidence, Insight, Profile, RankedResult, Scholarship };
 
 import { CATALOG } from "./data/catalog.ts";
@@ -187,6 +187,21 @@ const LOCAL_ONLY = /local students only|for local students|permanent (citizens?|
 const longDate = (d: string) =>
   new Date(`${d}T00:00:00Z`).toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
 
+function applicationLimit(s: Scholarship, today: string) {
+  const deadline = dateOnly(s.deadline);
+  const opens = dateOnly(s.opens_at);
+  if (isExpired(deadline, today)) return "Deadline periode ini lewat, pantau periode berikutnya";
+  if (s.application_status === "closed") return "Pendaftaran periode ini sudah ditutup, pantau periode berikutnya";
+  if (opens && opens > today) return `Pendaftaran baru dibuka ${longDate(opens)}`;
+  if (s.application_status === "upcoming") return "Pendaftaran periode ini belum dibuka";
+  if (s.source === "firecrawl" && (!deadline || (!opens && s.application_status !== "open"))) return "Jadwal pendaftaran belum terkonfirmasi";
+}
+
+export function isApplicationOpen(s: Scholarship, today: string, mode: string) {
+  return Boolean(dateOnly(s.deadline)) && !applicationLimit(s, today) &&
+    (mode === "demo" || s.application_status === "open" || Boolean(dateOnly(s.opens_at)));
+}
+
 // Hard limits do not hide a program; they label it and push it below the eligible ones.
 // They depend on the day, so the server recomputes them whenever a saved search is read.
 export function limitsOf(s: Scholarship, targetLevel: string, today: string) {
@@ -194,11 +209,8 @@ export function limitsOf(s: Scholarship, targetLevel: string, today: string) {
   if (!s.levels.length) limits.push("Jenjang tidak tertulis");
   else if (!opensLevel(s.levels, targetLevel)) limits.push(`Bukan untuk ${targetLevel}`);
   if (s.source === "firecrawl" && !s.countries.length) limits.push("Negara tempat studi belum terkonfirmasi");
-  if (isExpired(s.deadline, today)) limits.push("Deadline periode ini lewat, pantau periode berikutnya");
-  else if (s.application_status === "closed") limits.push("Pendaftaran periode ini sudah ditutup, pantau periode berikutnya");
-  else if (s.opens_at && s.opens_at > today) limits.push(`Pendaftaran baru dibuka ${longDate(s.opens_at)}`);
-  else if (s.application_status === "upcoming") limits.push("Pendaftaran periode ini belum dibuka");
-  else if (s.source === "firecrawl" && (!s.deadline || (!s.opens_at && s.application_status !== "open"))) limits.push("Jadwal pendaftaran belum terkonfirmasi");
+  const schedule = applicationLimit(s, today);
+  if (schedule) limits.push(schedule);
   if (s.official === false) limits.push("Sumber belum terverifikasi sebagai penyelenggara, cek ke situs resmi");
   if (LOCAL_ONLY.test(`${s.name} ${s.requirements ?? ""}`)) limits.push("Tampaknya khusus warga lokal, cek kelayakan WNI");
   return limits;

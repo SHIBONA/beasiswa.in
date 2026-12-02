@@ -33,19 +33,22 @@ export function ResultCard({ result: r, saved, busy = false, fromBookmarks = fal
   const quotes = evidence
     ? [["Jenjang", evidence.jenjang], ["Pendanaan", evidence.pendanaan], ["Lokasi studi", evidence.lokasi], ["Pendaftaran dibuka", evidence.pembukaan], ["Batas pendaftaran", evidence.deadline]].filter(([, quote]) => quote)
     : [];
-  const facts = [r.provider, r.country, r.level, r.funding && `Dana ${r.funding.toLowerCase()}`].filter(Boolean);
+  const facts = [r.provider, r.country, r.level].filter(Boolean);
+  const missingRequirement = r.breakdown?.find(({ key, points }) =>
+    key === "penalti" || (points === 0 && (key === "ipk" || key === "bahasa")),
+  )?.detail;
 
   return (
-    <Card role="article" aria-label={r.name} data-limited={limits.length > 0} className="[--card-spacing:1.25rem] sm:[--card-spacing:1.75rem]">
-      <CardContent className="space-y-4">
-        <div className="flex items-start justify-between gap-4">
+    <Card role="article" aria-label={r.name} data-limited={limits.length > 0} className="[--card-spacing:1rem] sm:[--card-spacing:1.75rem]">
+      <CardContent className="space-y-3 sm:space-y-4">
+        <div className="flex items-start justify-between gap-3">
           <div className="min-w-0 space-y-1.5">
-            <h3 className="font-heading text-2xl leading-snug wrap-anywhere">{r.name}</h3>
-            <p className="text-sm text-muted-foreground">{facts.join(" · ")}</p>
-            <p className="text-sm">
-              Tutup pendaftaran: <span className="font-medium">{fmtDate(r.deadline)}</span>
-              {checkedDate && <span className="text-muted-foreground"> · sumber diperiksa {checkedDate}</span>}
-            </p>
+            <h3 className="font-heading text-xl leading-snug wrap-anywhere sm:text-2xl">{r.name}</h3>
+            {facts.length > 0 && <p className="text-sm text-muted-foreground">{facts.join(" · ")}</p>}
+            <div className="flex flex-wrap gap-x-5 gap-y-1 pt-0.5 text-sm">
+              <p><span className="text-muted-foreground">Tutup pendaftaran</span> <span className="font-semibold">{fmtDate(r.deadline)}</span></p>
+              {r.funding && <p className="font-semibold">Pendanaan {r.funding.toLowerCase()}</p>}
+            </div>
           </div>
           <ScoreRing score={score} />
         </div>
@@ -57,32 +60,44 @@ export function ResultCard({ result: r, saved, busy = false, fromBookmarks = fal
             ))}
           </ul>
         )}
-
-        <p className="text-sm"><span className="text-muted-foreground">Syarat ringkas: </span>{r.requirements}</p>
-
-        <div className="divide-y border-y">
-          <Section title="Alasan kecocokan dan syarat yang kurang"><InsightList r={r} /></Section>
-          {quotes.length > 0 && (
-            <Section title="Bukti dari halaman sumber">
-              <div className="space-y-3">{quotes.map(([label, quote]) => <Quote key={label} quote={quote} cite={label} />)}</div>
-            </Section>
-          )}
-          <Breakdown r={r} score={score} />
-          <Achievements r={r} />
-          <Awardees r={r} />
-        </div>
+        {missingRequirement && (
+          <p className="flex gap-2 text-sm text-warning">
+            <CircleAlertIcon aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+            <span><strong className="font-semibold">Syarat yang kurang:</strong> {missingRequirement}</span>
+          </p>
+        )}
 
         <div className="flex flex-wrap gap-2">
-          {r.program && (
-            <Link className={buttonVariants({ variant: "outline" })} href={`/sesuaikan/${encodeURIComponent(r.id)}${fromBookmarks ? "?dari=tersimpan" : ""}`} transitionTypes={NAV.forward}>Sesuaikan CV</Link>
-          )}
-          <SourceLink href={r.url} className={cn(buttonVariants({ variant: "outline" }), "no-underline hover:text-foreground")}>
+          <SourceLink href={r.url} className={cn(buttonVariants({ size: "lg" }), "w-full no-underline hover:text-primary-foreground sm:w-auto")}>
             {r.program?.official === false ? "Buka sumber" : "Buka situs resmi"}
           </SourceLink>
-          <Button variant="outline" disabled={busy} aria-pressed={saved} onClick={() => onToggleSave(r)}>
+          {r.program && (
+            <Link className={buttonVariants({ variant: "outline", size: "lg" })} href={`/sesuaikan/${encodeURIComponent(r.id)}${fromBookmarks ? "?dari=tersimpan" : ""}`} transitionTypes={NAV.forward}>Sesuaikan CV</Link>
+          )}
+          <Button variant="outline" size="lg" disabled={busy} aria-pressed={saved} onClick={() => onToggleSave(r)}>
             {saved ? <BookmarkCheckIcon aria-hidden="true" /> : <BookmarkIcon aria-hidden="true" />}
             {saved ? "Tersimpan" : "Simpan"}
           </Button>
+        </div>
+
+        <div className="border-t">
+          <Section title="Rincian beasiswa">
+            <div className="space-y-3 text-sm">
+              {r.requirements && <p><span className="text-muted-foreground">Syarat ringkas: </span>{r.requirements}</p>}
+              {checkedDate && <p className="text-muted-foreground">Sumber diperiksa {checkedDate}</p>}
+              <InsightList r={r} />
+              <div className="divide-y border-t">
+                {quotes.length > 0 && (
+                  <Section title="Bukti dari halaman sumber">
+                    <div className="space-y-3">{quotes.map(([label, quote]) => <Quote key={label} quote={quote} cite={label} />)}</div>
+                  </Section>
+                )}
+                <Breakdown r={r} score={score} />
+                <Achievements r={r} />
+                <Awardees r={r} />
+              </div>
+            </div>
+          </Section>
         </div>
       </CardContent>
     </Card>
@@ -113,15 +128,15 @@ function ScoreRing({ score }: { score: number }) {
     <div ref={meter} role="meter" aria-label="Skor kecocokan" aria-valuenow={score}
       aria-valuemin={0} aria-valuemax={100} aria-valuetext={`${score} dari 100`}
       className="flex shrink-0 flex-col items-center gap-1">
-      <div aria-hidden="true" className="relative grid size-16 place-items-center sm:size-20">
+      <div aria-hidden="true" className="relative grid size-12 place-items-center sm:size-20">
         <svg viewBox="0 0 64 64" className="absolute inset-0 size-full -rotate-90" fill="none" strokeWidth="4">
           <circle cx="32" cy="32" r="28" stroke="var(--score-track)" />
           <circle cx="32" cy="32" r="28" pathLength="100" strokeDasharray="100 100" strokeDashoffset={100 - score}
             className="score-arc" stroke="var(--score-fill)" data-visible={seen} />
         </svg>
         <span className="flex flex-col items-center tabular-nums">
-          <span className="font-heading text-2xl leading-none sm:text-3xl">{score}</span>
-          <span className="text-[0.65rem] leading-none text-muted-foreground">/100</span>
+          <span className="font-heading text-xl leading-none sm:text-3xl">{score}</span>
+          <span className="text-[0.625rem] leading-none text-muted-foreground">/100</span>
         </span>
       </div>
       <span aria-hidden="true" className="text-xs text-muted-foreground">Kecocokan</span>
@@ -133,9 +148,9 @@ function ScoreRing({ score }: { score: number }) {
 function Section({ title, children }: { title: React.ReactNode; children: React.ReactNode }) {
   return (
     <Collapsible>
-      <CollapsibleTrigger className="group flex w-full items-center justify-between gap-3 rounded-md py-3 text-left text-sm font-medium outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
+      <CollapsibleTrigger className="group flex min-h-11 w-full items-center justify-between gap-3 rounded-md py-2 text-left text-sm font-medium outline-none hover:text-primary focus-visible:ring-3 focus-visible:ring-ring/50">
         {title}
-        <ChevronDownIcon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground transition-transform group-aria-expanded:rotate-180" />
+        <ChevronDownIcon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground motion-safe:transition-transform group-aria-expanded:rotate-180" />
       </CollapsibleTrigger>
       <CollapsibleContent className="pb-4">{children}</CollapsibleContent>
     </Collapsible>

@@ -6,7 +6,7 @@ import type { BetaContentBlock, BetaMessageParam } from "@anthropic-ai/sdk/resou
 import { CATALOG, WEIGHTS, discoveryCountries, opensLevel, programIdentity, rankScholarships, type Evidence, type Profile, type RankedResult, type Scholarship } from "./catalog.ts";
 import { failed, hostOf, isBlocked, isOfficial, pool, publicWebUrl, record, scrapeJson, search, verifyQuote, type SearchHit } from "./firecrawl.ts";
 import type { openStore } from "./storage.ts";
-import type { AgentResult } from "@beasiswa/shared";
+import { dateOnly, type AgentResult } from "@beasiswa/shared";
 
 const MODEL = "claude-opus-5-5";
 const MAX_PAUSE_RESUMES = 6;
@@ -194,12 +194,6 @@ function numberIn(value: unknown, min: number, max: number) {
   const n = typeof value === "number" || (typeof value === "string" && /^\d+(?:\.\d+)?$/.test(value)) ? Number(value) : NaN;
   return Number.isFinite(n) && n >= min && n <= max ? n : undefined;
 }
-function dateOnly(value: unknown) {
-  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return "";
-  const date = new Date(value);
-  return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value ? value : "";
-}
-
 // Keeps only results whose URL the agent opened, and shapes them like catalog entries (PRD S4, risk 11).
 export function validateResults(raw: unknown, seenUrls: Set<string>): Scholarship[] {
   return array(raw, 30).map(record).filter((r) => plainText(r.name, 200) && !isBlocked(r.url) && seenUrls.has(normalizeUrl(r.url))).map((r) => ({

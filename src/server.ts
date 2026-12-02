@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto";
 import { join, normalize } from "node:path";
 import { fileURLToPath } from "node:url";
 import { agentMode, firecrawlDestinations, runSearch } from "./agent.ts";
-import { byEligibility, limitsOf } from "./catalog.ts";
+import { byEligibility, isApplicationOpen, limitsOf } from "./catalog.ts";
 import { MAX_CV_CHARS, parseCv } from "./cv.ts";
 import { coachFor, previewFor } from "./coach.ts";
 import type { Profile } from "./catalog.ts";
@@ -205,10 +205,13 @@ async function api(req: IncomingMessage, res: ServerResponse, path: string) {
     if (method === "GET") {
       // Labels such as "deadline lewat" depend on the day, so they are recomputed on every read.
       const day = applicationDay(search);
-      const results = search.target_level
-        ? search.results.map((r) => (r.program ? { ...r, limits: limitsOf(r.program, search.target_level, day) } : r)).sort(byEligibility)
-        : search.results;
-      return send(res, 200, { search: { ...search, results }, saved_ids: store.savedIds(id) });
+      const results = search.results.map((r) => r.program ? {
+        ...r,
+        limits: search.target_level ? limitsOf(r.program, search.target_level, day) : r.limits,
+        application_open: isApplicationOpen(r.program, day, search.mode),
+      } : r);
+      if (search.target_level) results.sort(byEligibility);
+      return send(res, 200, { search: { ...search, results }, saved_ids: store.savedIds(id), application_day: day });
     }
     if (method === "DELETE") {
       if (search.status === "running" || search.status === "queued") return send(res, 409, { error: "Pencarian masih berjalan." });

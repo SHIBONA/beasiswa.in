@@ -5,6 +5,12 @@ export * from "./opportunities";
 // Longest CV text the browser sends and the server reads.
 export const MAX_CV_CHARS = 30_000;
 
+export function dateOnly(value: unknown) {
+  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return "";
+  const date = new Date(value);
+  return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value ? value : "";
+}
+
 // ---------- Profile and program facts ----------
 // The member's saved profile, as validated by the server.
 export type Profile = {
@@ -81,7 +87,11 @@ export type MetaResponse = { mode: string; quota_left: number; daily_quota: numb
 export type ProfileResponse = { profile: Profile | null };
 export type CvParseResponse = { fields: Partial<Profile> };
 export type SearchStartResponse = { search_id: string };
-export type SearchResponse = { search: Omit<Search, "results"> & { results: ApiResult[] }; saved_ids: string[] };
+export type SearchResponse = {
+  search: Omit<Search, "results"> & { results: (ApiResult & { application_open?: boolean })[] };
+  saved_ids: string[];
+  application_day: string;
+};
 export type HistoryResponse = { searches: HistoryRow[] };
 export type SavedResponse = { saved: ApiResult[] };
 export type CoachResponse = CoachReport & { result_id: string; saved_only: boolean };

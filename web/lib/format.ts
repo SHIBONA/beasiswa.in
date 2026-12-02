@@ -1,9 +1,13 @@
+import { dateOnly } from "@beasiswa/shared";
+
 export const DISCLAIMER = "Hasil dikumpulkan AI dari web dan bisa keliru. Selalu cek syarat & deadline di situs resmi penyelenggara.";
 
 export const STATUS: Record<string, string> = { queued: "Antre", running: "Berjalan", succeeded: "Selesai", failed: "Gagal" };
 
-export const fmtDate = (d: string | undefined) =>
-  d ? new Date(d + "T00:00:00").toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric" }) : "Tidak tertulis";
+export function fmtDate(value: string | undefined) {
+  const date = dateOnly(value);
+  return date ? new Date(`${date}T00:00:00Z`).toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }) : "Tidak tertulis";
+}
 
 export const fmtTime = (iso: string) => new Date(iso).toLocaleString("id-ID", { dateStyle: "medium", timeStyle: "short" });
 
