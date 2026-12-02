@@ -85,22 +85,22 @@
   --success: #28623d;
 }
 
-/* IEEE UPI SB 2026–2027, A. Colour: blues lead, neutrals carry text, red marks destructive actions. */
+/* Navy separates the canvas from panels; pale blue marks actions and focus. */
 :root[data-theme="blue"] {
-  --background: #0a5182;
-  --foreground: #ffffff;
-  --card: #082c44;
-  --popover: #093652;
-  --primary: #0dd2d9;
-  --primary-hover: #58e6eb;
-  --primary-foreground: #303030;
-  --secondary: #0a70a3;
-  --muted: #0b456a;
-  --muted-foreground: #d6e9f3;
-  --border: #4c819e;
-  --input: #a7cddd;
-  --score-track: #337a9e;
-  --score-fill: #58e6eb;
+  --background: #0f1926;
+  --foreground: #eef4fc;
+  --card: #172537;
+  --popover: #1d2e43;
+  --primary: #86cce6;
+  --primary-hover: #ade1f3;
+  --primary-foreground: #102634;
+  --secondary: #253a50;
+  --muted: #1b2b3e;
+  --muted-foreground: #b6c8dc;
+  --border: #344a62;
+  --input: #7792ad;
+  --score-track: #567189;
+  --score-fill: #91d7ed;
   --destructive: #ffc4bd;
   --warning: #ffe2a6;
   --success: #a7f0d0;
@@ -121,8 +121,11 @@
   body {
     @apply bg-background text-foreground;
   }
-  button:not(:disabled), [role="button"]:not(:disabled) {
+  :where(a[href], button, select, summary, label[for], input[type="checkbox"], input[type="radio"], [role="button"]):not(:disabled):not([aria-disabled="true"]) {
     cursor: pointer;
+  }
+  :where(button, select, input):disabled, [aria-disabled="true"] {
+    cursor: not-allowed;
   }
   /* No double-tap zoom delay on controls; pressed states come from the components, not the grey tap flash. */
   a, button, input, select, textarea, label, [role="button"] {
@@ -162,6 +165,16 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
+  /* React Bits Animated Content, adapted to CSS for the profile summary's arrival after loading. */
+  @keyframes search-profile-enter {
+    from { opacity: 0.92; translate: 0 8px; }
+    to { opacity: 1; translate: 0 0; }
+  }
+
+  .search-profile {
+    animation: search-profile-enter 260ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
   @keyframes fill-score {
     from { stroke-dashoffset: 100; }
   }

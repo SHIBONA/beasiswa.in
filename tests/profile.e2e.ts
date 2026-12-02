@@ -15,7 +15,7 @@ describe('Profil Beasiswa', () => {
     }
     await app.open('/cari');
     await expect(picker).toHaveValue('blue');
-    await expect(browser.locator('meta[name="theme-color"]')).toHaveAttribute('content', '#0a5182');
+    await expect(browser.locator('meta[name="theme-color"]')).toHaveAttribute('content', '#0f1926');
   });
 
   test('autofills profile fields from a local PDF', async ({ app, screen, browser }) => {

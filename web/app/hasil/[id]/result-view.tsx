@@ -1,6 +1,6 @@
 "use client";
 
-import { InfoIcon } from "lucide-react";
+import { ArrowLeftIcon, InfoIcon } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import type { ApiResult, SearchHit, SearchResponse } from "@beasiswa/shared";
@@ -52,39 +52,51 @@ export function ResultView({ id }: { id: string }) {
   const live = search.status === "queued" || search.status === "running";
   const countries = search.target_countries?.map((name) => name.replace(/\b\w/g, (c) => c.toUpperCase())).join(", ");
   const target = [search.target_level && `Tujuan ${search.target_level}`, countries, fmtTime(search.created_at)].filter(Boolean).join(" · ");
+  const trace = (
+    <section id="langkah-agen" tabIndex={-1} aria-live={live ? "polite" : undefined} aria-labelledby="langkah" className="scroll-mt-4 space-y-3">
+      <h2 id="langkah" className="text-base font-semibold">Langkah agen</h2>
+      <AgentTrace steps={search.steps} live={live} error={search.status === "failed" ? search.error : null} />
+    </section>
+  );
 
   return (
     <PageTransition>
       <Reveal>
-        <div className="space-y-10">
-          <div className="space-y-2">
-            <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="space-y-8 sm:space-y-10">
+          <header className="space-y-2 border-b pb-5 sm:pb-6">
+            <div className="flex flex-wrap items-center justify-between gap-x-4">
+              <Link href="/cari" transitionTypes={NAV.back} className="inline-flex min-h-11 items-center gap-2 text-sm text-muted-foreground underline underline-offset-4 hover:text-primary">
+                <ArrowLeftIcon aria-hidden="true" className="size-4" /> Kembali ke pencarian
+              </Link>
+              {search.status === "succeeded" && (
+                <a href="#langkah-agen" className="inline-flex min-h-11 items-center text-sm text-muted-foreground underline underline-offset-4 hover:text-primary">Lihat langkah agen</a>
+              )}
+            </div>
+            <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-2">
               <h1 className="text-4xl sm:text-5xl">Hasil Pencarian</h1>
               <SearchStatus status={search.status} />
             </div>
             <p className="text-muted-foreground">{target}</p>
             {search.mode === "demo" && <p className="text-sm text-muted-foreground">Data demo. Syarat dan jadwal di hasil ini memakai data contoh.</p>}
-            {search.notes && <p className="text-sm">Catatan: {search.notes}</p>}
-          </div>
+            {search.notes && <p className="max-w-prose text-sm wrap-anywhere">Catatan: {search.notes}</p>}
+          </header>
 
-          <section aria-live="polite" aria-labelledby="langkah" className="space-y-3">
-            <h2 id="langkah" className="text-sm font-medium">Langkah agen</h2>
-            <AgentTrace steps={search.steps} live={live} error={search.status === "failed" ? search.error : null} />
-            {search.status === "failed" && (
-              <Alert variant="destructive">
-                <AlertTitle>Pencarian gagal.</AlertTitle>
-                <AlertDescription>
-                  Kuota hari ini tidak terpakai. <Link className="underline underline-offset-4" href="/cari" transitionTypes={NAV.lateral}>Coba lagi</Link>
-                </AlertDescription>
-              </Alert>
-            )}
-          </section>
+          {search.status !== "succeeded" && trace}
+          {search.status === "failed" && (
+            <Alert variant="destructive">
+              <AlertTitle>Pencarian gagal.</AlertTitle>
+              <AlertDescription>
+                Kuota hari ini tidak terpakai. <Link className="underline underline-offset-4" href="/cari" transitionTypes={NAV.back}>Coba lagi</Link>
+              </AlertDescription>
+            </Alert>
+          )}
           {error && <LoadError title="Status pencarian gagal diperbarui" message={error} />}
 
           {search.status === "succeeded" && (
             <Reveal>
               <div className="space-y-10">
                 <ResultsList search={search} savedIds={saved_ids} />
+                {trace}
                 {search.mode !== "firecrawl" && <OthersBlock others={search.others} />}
                 <Alert>
                   <InfoIcon />
@@ -116,7 +128,7 @@ function ResultsList({ search, savedIds }: { search: Search; savedIds: string[] 
   if (!search.results.length) {
     return (
       <p className="text-muted-foreground">
-        Belum ditemukan beasiswa yang relevan. Lihat halaman yang diperiksa di langkah agen.
+        Belum ditemukan beasiswa yang relevan. Langkah agen memuat sumber yang diperiksa.
       </p>
     );
   }
@@ -126,17 +138,17 @@ function ResultsList({ search, savedIds }: { search: Search; savedIds: string[] 
   const card = (r: ApiResult) => (
     <ResultCard key={r.id} result={r} saved={bookmarks.isSaved(r)} busy={bookmarks.isBusy(r)} onToggleSave={bookmarks.toggle} />
   );
-  const okLabel = search.mode === "firecrawl" ? "pendaftarannya sedang buka" : "sesuai jenjang dan deadline";
+  const okLabel = search.mode === "firecrawl" ? "pendaftarannya sedang buka" : "sesuai jenjang dan jadwal";
   return (
     <div className="space-y-10">
       <section className="space-y-4">
-        <h2 className="text-lg font-semibold">{ok.length ? `${ok.length} beasiswa ${okLabel}` : `Belum ada beasiswa yang ${okLabel}`}</h2>
+        <h2 className="font-heading text-2xl leading-tight text-balance">{ok.length ? `${ok.length} beasiswa ${okLabel}` : `Belum ada beasiswa yang ${okLabel}`}</h2>
         {ok.map(card)}
       </section>
       {rest.length > 0 && (
         <section className="space-y-4">
           <div className="space-y-1">
-            <h2 className="text-lg font-semibold">{rest.length} beasiswa dengan catatan</h2>
+            <h2 className="font-heading text-2xl leading-tight">{rest.length} beasiswa dengan catatan</h2>
             <p className="text-sm text-muted-foreground">Baca catatan di tiap kartu untuk mengetahui syarat atau jadwal yang perlu kamu cek.</p>
           </div>
           {rest.map(card)}

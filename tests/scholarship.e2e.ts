@@ -45,6 +45,15 @@ describe('Cari Beasiswa', () => {
     await expect(screen.getByRole('heading', { name: 'Langkah agen' })).toBeVisible();
     await expect(screen.getByRole('article')).toHaveCount(MAX_RESULTS);
     await expect(browser.locator('[role=article][data-limited=true]').first()).toBeVisible();
+
+    await screen.getByRole('link', { name: 'Lihat langkah agen' }).tap();
+    const trace = screen.getByRole('button', { name: /Tampilkan \d+ langkah agen/ });
+    await expect(trace).toHaveAttribute('aria-expanded', 'false');
+    await trace.tap();
+    await expect(trace).toHaveAttribute('aria-expanded', 'true');
+
+    await screen.getByRole('link', { name: 'Kembali ke pencarian' }).tap();
+    await expect(screen.getByRole('heading', { name: 'Cari Beasiswa' })).toBeVisible();
   });
 
   test('calculates and saves a truthful CV adjustment for LPDP', async ({ app, screen, browser }) => {
