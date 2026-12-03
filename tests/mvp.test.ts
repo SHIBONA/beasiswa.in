@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { MAX_RESULTS, classifyAchievement, discoveryCountries, matchCatalog, rankScholarships } from "../src/catalog.ts";
+import { MAX_RESULTS, classifyAchievement, discoveryCountries, isApplicationOpen, matchCatalog, rankScholarships } from "../src/catalog.ts";
 import { collectSeenUrls, discoveryPreferences, firecrawlQueries, parseFinalJson, runSearch, searchProfile, validateResults } from "../src/agent.ts";
 import { checkQuota, validateProfile } from "../src/server.ts";
 import { extractCvHeuristic, redact } from "../src/cv.ts";
@@ -340,6 +340,20 @@ test("past deadline is kept but labelled", () => {
   assert.equal(expired, 1);
   const bca = results.find((r) => r.name.includes("BCA"));
   assert.ok(bca?.limits.some((l) => l.startsWith("Deadline")));
+});
+
+test("the open filter follows known application windows, including the closing day", () => {
+  const today = "2027-01-10";
+  const program = { ...CATALOG[0], source: "firecrawl", opens_at: "2027-01-01", deadline: today };
+  assert.equal(isApplicationOpen(program, today, "firecrawl"), true);
+  assert.equal(isApplicationOpen({ ...program, opens_at: "", application_status: "open" }, today, "firecrawl"), true);
+  assert.equal(isApplicationOpen({ ...program, opens_at: "" }, today, "firecrawl"), false);
+  assert.equal(isApplicationOpen({ ...program, deadline: "2027-01-09" }, today, "firecrawl"), false);
+  assert.equal(isApplicationOpen({ ...program, deadline: "2027-02-30" }, today, "firecrawl"), false);
+  assert.equal(isApplicationOpen({ ...program, opens_at: "2027-01-11", deadline: "2027-01-20" }, today, "firecrawl"), false);
+  assert.equal(isApplicationOpen({ ...program, application_status: "closed", deadline: "2027-01-20" }, today, "firecrawl"), false);
+  assert.equal(isApplicationOpen(CATALOG[0], today, "demo"), true);
+  assert.equal(isApplicationOpen({ ...CATALOG[0], source: "claude" }, today, "live"), false);
 });
 
 test("unmet requirements show up as gaps", () => {

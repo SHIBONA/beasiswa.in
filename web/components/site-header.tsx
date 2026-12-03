@@ -76,13 +76,13 @@ export function SiteHeader({ theme }: { theme: Theme }) {
 
         <div className="flex items-center gap-2">
           <label htmlFor="site-theme" className="sr-only text-sm text-muted-foreground lg:not-sr-only">Tema</label>
-          <NativeSelect id="site-theme" size="sm" value={selectedTheme} onChange={(e) => changeTheme(e.target.value)}>
+          <NativeSelect id="site-theme" size="sm" className="[&_select]:min-h-11 md:pointer-fine:[&_select]:min-h-8" value={selectedTheme} onChange={(e) => changeTheme(e.target.value)}>
             {Object.entries(themes).map(([value, { label }]) => <NativeSelectOption key={value} value={value}>{label}</NativeSelectOption>)}
           </NativeSelect>
         </div>
 
         <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
-          <SheetTrigger render={<Button variant="ghost" className="px-2 md:hidden" />}>
+          <SheetTrigger render={<Button variant="ghost" className="min-h-11 px-2 md:hidden" />}>
             <MenuIcon aria-hidden="true" />
             Menu
           </SheetTrigger>

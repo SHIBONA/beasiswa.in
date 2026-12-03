@@ -139,6 +139,9 @@ test("member flow: CV → profile → search → results → coach → before/af
 
   const target = search.results.find((r) => r.name.includes("LPDP"));
   assert.ok(target);
+  const { body: dates } = await call(`/searches/${start.body.search_id}`);
+  assert.match(dates.application_day, /^\d{4}-\d{2}-\d{2}$/);
+  assert.equal(dates.search.results.find((r: ApiResult) => r.id === target.id).application_open, target.deadline >= dates.application_day);
   const coach = await call(`/coach/${encodeURIComponent(target.id)}`);
   assert.equal(coach.status, 200);
   assert.equal(coach.body.before, target.score);

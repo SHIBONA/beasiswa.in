@@ -1,7 +1,7 @@
 import { describe, test } from '@e2e-dev/web';
 import { expect } from 'e2e';
 import { MAX_RESULTS } from '../src/catalog.ts';
-import type { Screen } from '@e2e-dev/core';
+import type { JsonValue, Screen } from '@e2e-dev/core';
 
 // Phones keep the destinations in the "Menu" sheet; wider screens show them in the header.
 async function openSection(screen: Screen, name: string) {
@@ -45,6 +45,54 @@ describe('Cari Beasiswa', () => {
     await expect(screen.getByRole('heading', { name: 'Langkah agen' })).toBeVisible();
     await expect(screen.getByRole('article')).toHaveCount(MAX_RESULTS);
     await expect(browser.locator('[role=article][data-limited=true]').first()).toBeVisible();
+
+    await screen.getByRole('link', { name: 'Lihat langkah agen' }).tap();
+    const trace = screen.getByRole('button', { name: /Tampilkan \d+ langkah agen/ });
+    await expect(trace).toHaveAttribute('aria-expanded', 'false');
+    await trace.tap();
+    await expect(trace).toHaveAttribute('aria-expanded', 'true');
+
+    await screen.getByRole('link', { name: 'Kembali ke pencarian' }).tap();
+    await expect(screen.getByRole('heading', { name: 'Cari Beasiswa' })).toBeVisible();
+  });
+
+  test('filters open registrations and orders dated results ahead of closed or undated results', async ({ app, screen, browser }) => {
+    const results: JsonValue[] = [
+      { id: 'late', name: 'Buka, tenggat belakangan', deadline: '2027-03-20', application_open: true },
+      { id: 'closed', name: 'Sudah ditutup', deadline: '2027-01-11', application_open: false, program: { application_status: 'closed' } },
+      { id: 'undated', name: 'Tanggal belum diketahui', deadline: '', application_open: false },
+      { id: 'expired', name: 'Tenggat lewat', deadline: '2027-01-09', application_open: false },
+      { id: 'early', name: 'Buka, tenggat terdekat', deadline: '2027-01-10', application_open: true,
+        funding: 'Penuh', limits: ['Bukan untuk S2'], breakdown: [{ key: 'bahasa', label: 'Bahasa', points: 0, max: 15, detail: 'IELTS kurang 0,5' }] },
+    ];
+    await browser.route('**/api/searches/fixture', (route) => route.fulfill({ json: {
+      search: { id: 'fixture', status: 'succeeded', mode: 'firecrawl', target_level: 'S2', target_countries: ['jepang'],
+        created_at: '2027-01-10T01:00:00Z', steps: [{ text: 'Sumber diperiksa' }], results },
+      saved_ids: [], application_day: '2027-01-10',
+    } }));
+    await app.open('/hasil/fixture');
+
+    const cards = screen.getByRole('article');
+    const open = screen.getByRole('checkbox', { name: 'Pendaftaran masih buka' });
+    const order = screen.getByRole('combobox', { name: 'Urutkan' });
+    await expect(cards).toHaveCount(5);
+    await expect(cards.first()).toHaveAttribute('aria-label', 'Buka, tenggat belakangan');
+    await order.selectOption({ value: 'deadline' });
+    await expect(cards.first()).toHaveAttribute('aria-label', 'Buka, tenggat terdekat');
+    await expect(cards.nth(1)).toHaveAttribute('aria-label', 'Buka, tenggat belakangan');
+    await open.check();
+    await expect(cards).toHaveCount(2);
+    await expect(screen.getByText('2 dari 5 beasiswa', { exact: true })).toBeVisible();
+
+    const first = cards.first();
+    await expect(first.getByText('Pendanaan penuh', { exact: true })).toBeVisible();
+    await expect(first.getByText('Syarat yang kurang:', { exact: true })).toBeVisible();
+    await expect(first.getByText(/IELTS kurang 0,5/)).toBeVisible();
+    const details = first.getByRole('button', { name: 'Rincian beasiswa' });
+    await details.tap();
+    await expect(first.getByRole('button', { name: /Rincian skor/ })).toBeVisible();
+    await open.uncheck();
+    await expect(cards).toHaveCount(5);
   });
 
   test('calculates and saves a truthful CV adjustment for LPDP', async ({ app, screen, browser }) => {
